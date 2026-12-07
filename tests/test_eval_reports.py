@@ -3,12 +3,14 @@
 import argparse
 import ast
 import hashlib
+import io
 import json
 import logging
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,8 +40,9 @@ class EvaluationReportTests(unittest.TestCase):
                 dashboard_html = report_dir / "dashboard.html"
                 matrix_data = report_dir / "matrix.json"
                 matrix_html = report_dir / "matrix.html"
-                with patch.dict(os.environ, {"HF_TOKEN": "", "LMMS_EVAL_PLUGINS": ""}):
-                    with patch.multiple(dashboard, DEFAULT_DATA_PATH=dashboard_data, DEFAULT_HTML_PATH=dashboard_html, DEFAULT_BASELINE_CACHE_PATH=report_dir / "baselines.json", DEFAULT_BASELINE_EXCEL_PATH=report_dir / "baselines.xlsx"):
+                messages = io.StringIO()
+                with patch.dict(os.environ, {"HF_TOKEN": "", "LMMS_EVAL_PLUGINS": ""}), redirect_stderr(messages):
+                    with patch.multiple(dashboard, DEFAULT_DATA_PATH=dashboard_data, DEFAULT_HTML_PATH=dashboard_html, DEFAULT_BASELINE_CACHE_PATH=report_dir / "baselines.json"):
                         with patch.multiple(matrix, DEFAULT_DATA_PATH=matrix_data, DEFAULT_HTML_PATH=matrix_html):
                             cli["cli_evaluate_single"](args)
 
@@ -49,6 +52,22 @@ class EvaluationReportTests(unittest.TestCase):
                 self.assertEqual(json.loads(samples_path.read_text(encoding="utf-8"))["logs"], [{"doc_id": 0}])
                 for report in (dashboard_data, dashboard_html, matrix_data, matrix_html):
                     self.assertEqual(report.is_file(), expected, report.name)
+                self.assertEqual("--baseline_excel" in messages.getvalue(), expected)
+
+    def test_invalid_baseline_excel_reports_hint_and_uses_cached_baselines(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache_path = root / "baselines.json"
+            baselines = {"items": {"object_rel_direction_accuracy": [{"label": "random", "value": 25}]}}
+            cache_path.write_text(json.dumps(baselines), encoding="utf-8")
+            data_path = root / "dashboard.json"
+            html_path = root / "dashboard.html"
+            for bad_path in (root, root / "missing.xlsx"):
+                with self.subTest(bad_path=bad_path), redirect_stderr(io.StringIO()) as messages:
+                    dashboard.refresh_dashboard(data_path, html_path, bad_path, cache_path)
+                    self.assertIn("--baseline_excel", messages.getvalue())
+                    self.assertEqual(json.loads(data_path.read_text(encoding="utf-8"))["baselines"], baselines)
+                    self.assertTrue(html_path.is_file())
 
     def test_subset_statistics_find_new_and_historical_logs(self):
         with tempfile.TemporaryDirectory() as directory:

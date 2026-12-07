@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -12,7 +13,6 @@ DOCS_DIR = REPO_ROOT / "docs"
 DEFAULT_DATA_PATH = DOCS_DIR / "eval_dashboard_data.json"
 DEFAULT_HTML_PATH = DOCS_DIR / "eval_dashboard.html"
 DEFAULT_BASELINE_CACHE_PATH = DOCS_DIR / "eval_baselines.json"
-DEFAULT_BASELINE_EXCEL_PATH = Path(r"C:\Users\a2818\Desktop\QA\总问答数据.xlsx")
 
 CHOICE_ANSWER_TYPES = {"mca", "mac", "mcq", "multiple_choice", "choice"}
 NUMERIC_ANSWER_TYPES = {"na", "numeric", "number", "numerical"}
@@ -198,10 +198,7 @@ def _parse_model_args(model_args):
 
 
 def update_baseline_cache_from_excel(baseline_excel_path=None, baseline_cache_path=None):
-    candidate = _baseline_excel_candidate(baseline_excel_path)
-    if not candidate or not candidate.exists():
-        raise FileNotFoundError(f"Baseline Excel file does not exist: {baseline_excel_path or DEFAULT_BASELINE_EXCEL_PATH}")
-
+    candidate = _require_baseline_excel(baseline_excel_path)
     baseline_cache_path = Path(baseline_cache_path or DEFAULT_BASELINE_CACHE_PATH).expanduser().resolve()
     baselines = build_baseline_records(candidate)
     _write_baseline_cache(baselines, baseline_cache_path)
@@ -209,12 +206,15 @@ def update_baseline_cache_from_excel(baseline_excel_path=None, baseline_cache_pa
 
 
 def _resolve_baselines(data, baseline_excel_path=None, baseline_cache_path=None):
-    candidate = _baseline_excel_candidate(baseline_excel_path)
     baseline_cache_path = Path(baseline_cache_path or DEFAULT_BASELINE_CACHE_PATH).expanduser().resolve()
-    if candidate and candidate.exists():
-        baselines = build_baseline_records(candidate)
-        _write_baseline_cache(baselines, baseline_cache_path)
-        return baselines
+    if baseline_excel_path:
+        try:
+            baselines = build_baseline_records(_require_baseline_excel(baseline_excel_path))
+        except (FileNotFoundError, IsADirectoryError, PermissionError) as error:
+            print(f"Warning: could not read baseline Excel ({error}). Specify a readable file with --baseline_excel.", file=sys.stderr)
+        else:
+            _write_baseline_cache(baselines, baseline_cache_path)
+            return baselines
 
     cached_baselines = _read_baseline_cache(baseline_cache_path)
     if cached_baselines:
@@ -223,15 +223,18 @@ def _resolve_baselines(data, baseline_excel_path=None, baseline_cache_path=None)
     baselines = data.get("baselines")
     if baselines:
         _write_baseline_cache(baselines, baseline_cache_path)
+    elif not baseline_excel_path:
+        print("No Excel question bank or cached baselines found. To add baseline reference lines, run python tools/update_eval_dashboard.py --baseline_excel /path/to/questions.xlsx.", file=sys.stderr)
     return baselines
 
 
-def _baseline_excel_candidate(baseline_excel_path=None):
-    if baseline_excel_path:
-        return Path(baseline_excel_path).expanduser()
-    if DEFAULT_BASELINE_EXCEL_PATH.exists():
-        return DEFAULT_BASELINE_EXCEL_PATH
-    return None
+def _require_baseline_excel(baseline_excel_path):
+    if not baseline_excel_path:
+        raise FileNotFoundError("Specify the Excel question bank with --baseline_excel /path/to/questions.xlsx.")
+    path = Path(baseline_excel_path).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(f"Expected an Excel file at {path}.")
+    return path
 
 
 def _read_baseline_cache(baseline_cache_path):
@@ -994,7 +997,10 @@ def main():
     parser.add_argument("--update_baseline_cache_only", action="store_true", help="Only calculate baselines from Excel and write the JSON cache.")
     args = parser.parse_args()
     if args.update_baseline_cache_only:
-        result = update_baseline_cache_from_excel(args.baseline_excel, args.baseline_cache)
+        try:
+            result = update_baseline_cache_from_excel(args.baseline_excel, args.baseline_cache)
+        except (FileNotFoundError, IsADirectoryError, PermissionError) as error:
+            parser.error(str(error))
     elif args.result_file:
         result = update_dashboard_from_result_file(args.result_file, args.data_path, args.html_path, args.baseline_excel, args.baseline_cache)
     else:

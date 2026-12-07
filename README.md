@@ -451,16 +451,10 @@ export VSI_DEBUG_PROMPT_DIR=docs/prompt_debug
 
 ## 水平基线
 
-Dashboard 支持从 Excel 题库生成水平基线，并叠加到 `指标对比` 图表中。默认会尝试读取：
-
-```text
-C:\Users\a2818\Desktop\QA\总问答数据.xlsx
-```
-
-启用报告后，若默认路径存在，更新看板时会计算并写入基线。也可以手动指定 Excel 文件刷新看板。
+看板可以从 Excel 题库计算基线，并显示在「指标对比」图表中。用 `--baseline_excel` 提供题库文件。缺少题库和缓存时，看板仍会生成，并在终端提示如何指定题库路径。
 
 ```bash
-python tools/update_eval_dashboard.py --baseline_excel "C:\Users\a2818\Desktop\QA\总问答数据.xlsx"
+python tools/update_eval_dashboard.py --baseline_excel /path/to/questions.xlsx
 ```
 
 基线会同时缓存到：
@@ -472,13 +466,13 @@ docs/eval_baselines.json
 远程服务器没有本地 Excel 时，dashboard 会自动读取这个 JSON 缓存继续显示基线。更新题库后，可以只重新生成基线缓存：
 
 ```bash
-python tools/update_eval_dashboard.py --update_baseline_cache_only --baseline_excel "C:\Users\a2818\Desktop\QA\总问答数据.xlsx"
+python tools/update_eval_dashboard.py --update_baseline_cache_only --baseline_excel /path/to/questions.xlsx
 ```
 
 或者在追加某个 `results.json` 时同时指定题库：
 
 ```bash
-python tools/update_eval_dashboard.py logs/YYYYMMDD/colovsi_bench/path/to/results.json --baseline_excel "C:\Users\a2818\Desktop\QA\总问答数据.xlsx"
+python tools/update_eval_dashboard.py /path/to/run/results.json --baseline_excel /path/to/questions.xlsx
 ```
 
 ### 基线含义
