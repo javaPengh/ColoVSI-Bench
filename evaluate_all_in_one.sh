@@ -12,7 +12,7 @@ benchmark=colovsi_bench
 timezone="Asia/Shanghai"
 output_path=logs/$(TZ="$timezone" date "+%Y%m%d")
 num_processes=4
-num_frames=16
+num_frames=32
 launcher=accelerate
 wandb_args=""
 use_wandb_args=false
