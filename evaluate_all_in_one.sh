@@ -34,6 +34,7 @@ natural_max_new_tokens="${VSI_NATURAL_MAX_NEW_TOKENS:-2048}"
 natural_gen_kwargs=""
 run_note=""
 data_version="${VSI_DATA_VERSION:-default}"
+extractor_enabled="${VSI_LLM_EXTRACTOR_ENABLED:-true}"
 extractor_provider="${VSI_LLM_EXTRACTOR_PROVIDER:-siliconflow}"
 extractor_model="${VSI_LLM_EXTRACTOR_MODEL:-}"
 
@@ -105,6 +106,14 @@ while [[ $# -gt 0 ]]; do
         ;;
     --answer_mode)
         answer_mode="$2"
+        shift 2
+        ;;
+    --extractor_enabled)
+        extractor_enabled="${2:-}"
+        case "${extractor_enabled,,}" in
+        true|false) extractor_enabled="${extractor_enabled,,}" ;;
+        *) echo "--extractor_enabled requires true or false" >&2; exit 1 ;;
+        esac
         shift 2
         ;;
     --extractor_provider|--extractor_model)
@@ -187,7 +196,7 @@ custom)
     ;;
 esac
 
-export VSI_LLM_EXTRACTOR_ENABLED="${VSI_LLM_EXTRACTOR_ENABLED:-true}"
+export VSI_LLM_EXTRACTOR_ENABLED="$extractor_enabled"
 export VSI_LLM_EXTRACTOR_PROVIDER="$extractor_provider"
 export VSI_LLM_EXTRACTOR_BASE_URL="${VSI_LLM_EXTRACTOR_BASE_URL:-$default_extractor_base_url}"
 export VSI_LLM_EXTRACTOR_MODEL="${extractor_model:-$default_extractor_model}"
@@ -203,6 +212,9 @@ true|1|yes|y|on)
         exit 1
     fi
     printf 'Answer extractor: %s / %s\n' "$VSI_LLM_EXTRACTOR_PROVIDER" "$VSI_LLM_EXTRACTOR_MODEL"
+    ;;
+*)
+    printf 'Answer extractor: disabled\n'
     ;;
 esac
 

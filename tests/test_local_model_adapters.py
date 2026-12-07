@@ -249,6 +249,30 @@ class LocalAdapterTests(unittest.TestCase):
                 self.assertIn(f'model_family="{name}"', case)
                 self.assertIn("num_processes=1", case)
 
+    def test_launcher_extractor_switch_controls_key_validation(self):
+        git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+        bash = str(git_bash) if git_bash.exists() else shutil.which("bash")
+        if not bash:
+            self.skipTest("Bash is not available for the launcher protocol check.")
+
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("VSI_LLM_EXTRACTOR_", "DASHSCOPE_"))}
+        command = 'accelerate() { printf "MOCK_EXTRACTOR=%s\\n" "$VSI_LLM_EXTRACTOR_ENABLED"; }; export -f accelerate; bash "$1" "${@:2}"'
+        args = [bash, "-c", command, "launcher-test", (ROOT / "evaluate_all_in_one.sh").as_posix(), "--model", "qwen3vl_8b", "--num_processes", "1"]
+        cases = (
+            ([], {}, False, "VSI_LLM_EXTRACTOR_API_KEY"),
+            (["--extractor_enabled", "false"], {"VSI_LLM_EXTRACTOR_ENABLED": "true"}, True, "MOCK_EXTRACTOR=false"),
+            ([], {"VSI_LLM_EXTRACTOR_ENABLED": "false"}, True, "MOCK_EXTRACTOR=false"),
+            (["--extractor_enabled", "true"], {"VSI_LLM_EXTRACTOR_ENABLED": "false"}, False, "VSI_LLM_EXTRACTOR_API_KEY"),
+            (["--extractor_enabled", "true"], {"VSI_LLM_EXTRACTOR_ENABLED": "false", "VSI_LLM_EXTRACTOR_API_KEY": "local-protocol-test"}, True, "MOCK_EXTRACTOR=true"),
+            (["--extractor_enabled"], {}, False, "--extractor_enabled requires true or false"),
+        )
+        for options, overrides, success, expected in cases:
+            with self.subTest(options=options, expected=expected):
+                result = subprocess.run([*args, *options], cwd=self.path, env={**env, **overrides}, capture_output=True, encoding="utf-8", timeout=30)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode == 0, success, output)
+                self.assertIn(expected, output)
+
     def test_launcher_builds_six_commands_without_running_models(self):
         git_bash = Path("C:/Program Files/Git/bin/bash.exe")
         bash = str(git_bash) if git_bash.exists() else shutil.which("bash")

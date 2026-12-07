@@ -669,10 +669,10 @@ def vsibench_aggregate_results(results):
 
     if "media_type" in results.columns:
         for media_type in ["image", "video"]:
-            per_media = _ensure_answer_type_column(results[results["media_type"] == media_type])
-            if len(per_media) == 0:
+            per_media = results[results["media_type"] == media_type]
+            if per_media.empty:
                 continue
-            media_overall = _mean_row_score(per_media)
+            media_overall = _mean_row_score(_ensure_answer_type_column(per_media))
             if media_overall is not None:
                 aggregated_results[f"{media_type}_overall"] = _score_to_percent(media_overall)
 

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import OrderedDict
 from functools import partial
 from pathlib import Path
 from unittest.mock import patch
@@ -71,6 +72,18 @@ def sample(role=False):
 
 
 class PromptTests(unittest.TestCase):
+    def test_aggregation_skips_the_unrepresented_media_type(self):
+        namespace = prompt_namespace()
+        namespace.update(OrderedDict=OrderedDict, eval_logger=logging.getLogger(__name__))
+        aggregate = namespace["vsibench_aggregate_results"]
+        for present, absent in (("image", "video"), ("video", "image")):
+            with self.subTest(media_type=present):
+                rows = [{"media_type": present, "question_type": "object_rel_direction", "accuracy": score} for score in (0, 1)]
+                metrics = aggregate(rows)
+                self.assertEqual(metrics["overall"], 50)
+                self.assertEqual(metrics[f"{present}_overall"], 50)
+                self.assertNotIn(f"{absent}_overall", metrics)
+
     def test_configured_metric_matches_the_emitted_sample_score(self):
         config = task_config()
         doc = dict(sample()["logs"][0]["doc"])

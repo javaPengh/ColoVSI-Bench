@@ -108,6 +108,7 @@ bash evaluate_all_in_one.sh --model gemma_4_12b --num_processes 1 --cuda_visible
 | 平台控制 fps 采样 | `--video_input_mode file --video_sample_fps F` | 仅 Qwen API 模型支持，上传本地视频文件，由 DashScope 按 fps 抽帧。 |
 | 盲测 | `--visual_input_mode none` | 不提供图片或视频，只把问题文本送给模型。 |
 | 自然输出 | `--answer_mode natural` | 允许模型自然语言解释，最后用 `Final answer: ...` 给可抽取答案。指标仍使用抽取后的受限答案计算。 |
+| 兜底答案抽取 | `--extractor_enabled true\|false` | 默认 `true`。设为 `false` 时仅用本地规则抽取答案，评估无需兜底 API Key。 |
 | 结肠镜专家角色 | `--role_prompt true` | 在原始提示词最前面加入专家角色句，文本在 `lmms_eval/tasks/colovsi_bench/colovsi_bench.yaml` 的 `role_prompt` 中维护；默认 `false`。 |
 | 回答后二轮解释 | `--explain_answer true` | 第一轮照常回答并评分，随后在同一条样本对话中追加 `Please explain your answer step by step.`；默认关闭。 |
 | 二轮解释长度 | `--explanation_max_new_tokens N` | 设置第二轮解释的最大新 token 数，默认 `2048`，不改变第一轮输出长度。 |
@@ -395,11 +396,10 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 \
 
 供应商和模型也可用 `VSI_LLM_EXTRACTOR_PROVIDER` 和 `VSI_LLM_EXTRACTOR_MODEL` 设置，命令行参数优先。用 `VSI_LLM_EXTRACTOR_BASE_URL` 覆盖供应商默认地址，例如百炼工作空间专属地址。`VSI_LLM_EXTRACTOR_API_URL` 可指定完整的 Chat Completions 地址，优先于 `VSI_LLM_EXTRACTOR_BASE_URL`。使用 `custom` 时须设置其中一个地址。密钥通过 `VSI_LLM_EXTRACTOR_API_KEY` 提供，百炼也可使用 `DASHSCOPE_API_KEY`。
 
-启动脚本默认启用兜底抽取。纯本地评估可关闭兜底：
+启动脚本默认启用兜底抽取。用 `--extractor_enabled false` 关闭后，仍由本地规则解析答案并评分。规则无法提取答案的样本计 0 分。也可以通过环境变量 `VSI_LLM_EXTRACTOR_ENABLED` 设置，命令行参数优先。
 
 ```bash
-VSI_LLM_EXTRACTOR_ENABLED=false \
-bash evaluate_all_in_one.sh --model qwen3vl_8b --answer_mode natural --limit 20
+bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --limit 2 --extractor_enabled false
 ```
 
 ## Prompt 调试
