@@ -27,7 +27,7 @@ from tools import update_eval_question_matrix as matrix
 
 
 def prompt_namespace():
-    tree = ast.parse((ROOT / "lmms_eval/tasks/vsibench/utils.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "lmms_eval/tasks/colovsi_bench/utils.py").read_text(encoding="utf-8"))
     constants = []
     for node in tree.body:
         if isinstance(node, ast.Assign):
@@ -42,7 +42,7 @@ def prompt_namespace():
 
 
 def task_config():
-    source = (ROOT / "lmms_eval/tasks/vsibench/colovsi_bench.yaml").read_text(encoding="utf-8")
+    source = (ROOT / "lmms_eval/tasks/colovsi_bench/colovsi_bench.yaml").read_text(encoding="utf-8")
     return yaml.safe_load("\n".join(line for line in source.splitlines() if "!function" not in line))
 
 

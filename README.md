@@ -8,22 +8,22 @@ ColoVSI-Bench 用结肠镜图像和视频问答评估多模态模型的空间理
 
 ## 数据目录
 
-在 `lmms_eval/tasks/vsibench/vsibench.yaml` 中将 `dataset_path` 指向本地 ColoVSI-Bench 问答数据。现有服务器沿用旧的缓存目录名：
+在 `lmms_eval/tasks/colovsi_bench/colovsi_bench.yaml` 中将 `dataset_path` 指向本地 ColoVSI-Bench 问答数据。现有服务器的问答数据目录为：
 
 ```text
 /home/ph/.cache/huggingface/datasets/datasets--nyu-visionx--VSI-Bench
 ```
 
-视觉数据由同一配置里的 `dataset_kwargs.cache_dir: vsibench` 和 `HF_HOME` 共同决定。默认 `HF_HOME=~/.cache/huggingface/` 时，当前远程服务器上的视觉数据根目录为：
+视觉数据由同一配置里的 `dataset_kwargs.cache_dir: colovsi_bench` 和 `HF_HOME` 共同决定。默认 `HF_HOME=~/.cache/huggingface/` 时，视觉数据根目录为：
 
 ```text
-/home/ph/.cache/huggingface/vsibench
+~/.cache/huggingface/colovsi_bench
 ```
 
 评估时如果样本里有 `media_path`，会相对这个视觉数据根目录解析；否则按下面的规则寻找视频：
 
 ```text
-${HF_HOME}/vsibench/{dataset}/{scene_name}.mp4
+${HF_HOME}/colovsi_bench/{dataset}/{scene_name}.mp4
 ```
 
 ## 支持模型
@@ -108,7 +108,7 @@ bash evaluate_all_in_one.sh --model gemma_4_12b --num_processes 1 --cuda_visible
 | 平台控制 fps 采样 | `--video_input_mode file --video_sample_fps F` | 仅 Qwen API 模型支持，上传本地视频文件，由 DashScope 按 fps 抽帧。 |
 | 盲测 | `--visual_input_mode none` | 不提供图片或视频，只把问题文本送给模型。 |
 | 自然输出 | `--answer_mode natural` | 允许模型自然语言解释，最后用 `Final answer: ...` 给可抽取答案。指标仍使用抽取后的受限答案计算。 |
-| 结肠镜专家角色 | `--role_prompt true` | 在原始提示词最前面加入专家角色句，文本在 `lmms_eval/tasks/vsibench/vsibench.yaml` 的 `role_prompt` 中维护；默认 `false`。 |
+| 结肠镜专家角色 | `--role_prompt true` | 在原始提示词最前面加入专家角色句，文本在 `lmms_eval/tasks/colovsi_bench/colovsi_bench.yaml` 的 `role_prompt` 中维护；默认 `false`。 |
 | 回答后二轮解释 | `--explain_answer true` | 第一轮照常回答并评分，随后在同一条样本对话中追加 `Please explain your answer step by step.`；默认关闭。 |
 | 二轮解释长度 | `--explanation_max_new_tokens N` | 设置第二轮解释的最大新 token 数，默认 `2048`，不改变第一轮输出长度。 |
 | 导出评估报告 | `--generate_reports true` | 默认 `false`。开启后生成评估看板和题目级对错矩阵。见[可选评估报告](#可选评估报告)。 |
@@ -226,7 +226,7 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_p
 
 ### 结肠镜专家角色消融
 
-角色句与回答格式提示词统一在 `lmms_eval/tasks/vsibench/vsibench.yaml` 中维护，目前为 `role_prompt: "You are an expert in colonoscopy."`。`--role_prompt true` 启用，省略参数或传 `--role_prompt false` 均不启用。启用后只在原始输入文本前增加这一句，媒体说明、问题、选项和回答格式要求保持一致；图片、视频、盲测以及受限/自然输出均支持。
+角色句与回答格式提示词统一在 `lmms_eval/tasks/colovsi_bench/colovsi_bench.yaml` 中维护，目前为 `role_prompt: "You are an expert in colonoscopy."`。`--role_prompt true` 启用，省略参数或传 `--role_prompt false` 均不启用。启用后只在原始输入文本前增加这一句，媒体说明、问题、选项和回答格式要求保持一致；图片、视频、盲测以及受限/自然输出均支持。
 
 ```bash
 # 无角色组

@@ -64,10 +64,10 @@ def parse_args():
         description="Check the exact ColoVSI-Bench answer extraction result for a model output.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Examples:
-  python lmms_eval/tasks/vsibench/check_answer_extraction.py --answer-type numeric --text "Final answer: 10."
-  python lmms_eval/tasks/vsibench/check_answer_extraction.py --answer-type choice --options "A. left||B. right||C. up||D. down" --text "Final answer: C"
-  python lmms_eval/tasks/vsibench/check_answer_extraction.py --answer-mode restricted --text "10."
-  python lmms_eval/tasks/vsibench/check_answer_extraction.py --answer-type choice --options "A. left||B. right||C. up||D. down" --text "I choose right."
+  python lmms_eval/tasks/colovsi_bench/check_answer_extraction.py --answer-type numeric --text "Final answer: 10."
+  python lmms_eval/tasks/colovsi_bench/check_answer_extraction.py --answer-type choice --options "A. left||B. right||C. up||D. down" --text "Final answer: C"
+  python lmms_eval/tasks/colovsi_bench/check_answer_extraction.py --answer-mode restricted --text "10."
+  python lmms_eval/tasks/colovsi_bench/check_answer_extraction.py --answer-type choice --options "A. left||B. right||C. up||D. down" --text "I choose right."
 
 If --text is omitted, the script starts a paste-friendly interactive mode. Paste a
 multi-line model output, then type a line containing only END.
