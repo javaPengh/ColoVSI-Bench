@@ -1,14 +1,12 @@
-# VSI-Bench Evaluation
+# ColoVSI-Bench Evaluation
 
-本项目基于 `lmms-eval` 评估框架，用于在 VSI-Bench 上评估多模态模型的空间理解能力。统一评估入口为 `evaluate_all_in_one.sh`。
+ColoVSI-Bench 用结肠镜图像和视频问答评估多模态模型的空间理解能力。统一评估入口为 `evaluate_all_in_one.sh`。
 
-评估结果和 token 消耗会在评估结束后写入 `logs/`，并通过 `tools/update_eval_dashboard.py` 汇总到 `docs/eval_dashboard.html`。
-
-VSI-Bench 评估样本日志还会生成题目级对错矩阵，输出到 `docs/eval_question_matrix.html`。
+默认在 `logs/` 下保存评估分数、token 用量和逐题结果。追加 `--generate_reports true` 可同时更新评估看板和题目级对错矩阵。
 
 ## 数据目录
 
-VSI-Bench 的问答对由 `lmms_eval/tasks/vsibench/vsibench.yaml` 中的 `dataset_path` 指定，当前远程服务器配置为：
+在 `lmms_eval/tasks/vsibench/vsibench.yaml` 中将 `dataset_path` 指向本地 ColoVSI-Bench 问答数据。现有服务器沿用旧的缓存目录名：
 
 ```text
 /home/ph/.cache/huggingface/datasets/datasets--nyu-visionx--VSI-Bench
@@ -26,18 +24,14 @@ VSI-Bench 的问答对由 `lmms_eval/tasks/vsibench/vsibench.yaml` 中的 `datas
 ${HF_HOME}/vsibench/{dataset}/{scene_name}.mp4
 ```
 
-README 后文提到的 `C:\Users\a2818\Desktop\QA\总问答数据.xlsx` 是用于计算 dashboard 水平基线的本地 Excel 题库，不是远程评估时直接读取的 VSI-Bench 问答数据集目录。
-
 ## 支持模型
 
-评估模型列表如下（含待接入模型）；实际可运行的模型名以 `evaluate_all_in_one.sh` 为准：
+下表列出统一启动脚本的模型 ID。
 
 | 模型名                                   | 类型 |
 |---------------------------------------| --- |
 | `gemini_3_1_pro`                      | API |
-| `gemini_3_8_flash`                    | API |
 | `gemini_3_1_flash_lite`               | API |
-| `gpt6_astra`                          | API |
 | `gpt5_4`                              | API |
 | `llava_one_vision_1_5_4b`             | 本地模型 |
 | `llava_one_vision_1_5_8b`             | 本地模型 |
@@ -52,26 +46,22 @@ README 后文提到的 `C:\Users\a2818\Desktop\QA\总问答数据.xlsx` 是用�
 | `qwen3vl_32b`                         | 本地模型 |
 | `lingshu_7b`                          | 本地模型 |
 | `lingshu_32b`                         | 本地模型 |
+| `colongpt`                           | 本地模型 |
+| `medmo_8b_next`                      | 本地模型 |
 | `medgemma_4b`                         | 本地模型 |
 | `medgemma_27b`                        | 本地模型 |
 | `gemma_3_4b`                          | 本地模型 |
 | `gemma_3_27b`                         | 本地模型 |
-| `huatuogpt_vision_7b`（暂不评,单次最多接收6帧）   | 本地模型 |
 | `huatuogpt_vision_34b`                | 本地模型 |
+| `internvideo2_5_chat_8b`              | 本地模型 |
 | `qwen2_5vl_72b_api`                   | API |
 | `qwen3vl_235b_a22b_api`               | API |
 | `qwen3_5_27b`（Qwen3.5-27B）            | 本地模型 |
 | `qwen3_5_35b_a3b`（Qwen3.5-35B-A3B）    | 本地模型 |
-| `Qwen3.5-122B-A10B`(待接入)            | API |
 | `internvl3_5_30b_a3b`（InternVL3.5-30B-A3B） | 本地模型 |
-| `InternVL3.5-241B-A28B`(待接入)         | API |
 | `gemma_4_31b`（Gemma-4-31B-it）          | 本地模型 |
 | `gemma_4_26b_a4b`（Gemma-4-26B-A4B-it）  | 本地模型 |
-| `Claude Opus 5.5`(待接入)              | API |
-| `Claude Sonnet 5.5`(待接入)            | API |
 | `gemma_4_12b`（Gemma-4-12B-it）          | 本地模型 |
-
-`gpt6_astra`（GPT-6 Astra）和 `gemini_3_8_flash`（Gemini 3.8 Flash）为新增评估计划，尚未接入评估脚本。
 
 可以用逗号一次评估多个模型，也可以使用 `--model all` 评估全部支持模型。
 
@@ -119,6 +109,7 @@ bash evaluate_all_in_one.sh --model gemma_4_12b --num_processes 1 --cuda_visible
 | 结肠镜专家角色 | `--role_prompt true` | 在原始提示词最前面加入专家角色句，文本在 `lmms_eval/tasks/vsibench/vsibench.yaml` 的 `role_prompt` 中维护；默认 `false`。 |
 | 回答后二轮解释 | `--explain_answer true` | 第一轮照常回答并评分，随后在同一条样本对话中追加 `Please explain your answer step by step.`；默认关闭。 |
 | 二轮解释长度 | `--explanation_max_new_tokens N` | 设置第二轮解释的最大新 token 数，默认 `2048`，不改变第一轮输出长度。 |
+| 导出评估报告 | `--generate_reports true` | 默认 `false`。开启后生成评估看板和题目级对错矩阵。见[可选评估报告](#可选评估报告)。 |
 | 评估备注 | `--run_note "文本"` | 给本次评估记录添加自由文本备注，方便记录额外变量或实验条件。 |
 | 数据版本 | `--data_version VERSION` | 标记本次评估使用的数据源或采样版本。Dashboard 和题目级矩阵会按该字段筛选，避免新旧采样数据混在一起统计。默认 `default`。 |
 | 指定 CUDA 编号 | `--cuda_visible_devices 0,1` | 指定本次评估可见的 GPU 编号，会写入 `CUDA_VISIBLE_DEVICES`。 |
@@ -201,7 +192,7 @@ bash evaluate_all_in_one.sh --model qwen2_5vl_72b_api --benchmark vsibench --num
 bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --visual_input_mode none
 ```
 
-### 自然输出并生成题目级对错矩阵
+### 自然输出
 
 ```bash
 bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 1 --limit 2 --answer_mode natural
@@ -223,7 +214,7 @@ bash evaluate_all_in_one.sh \
 
 `--explain_answer true` 会对每个样本执行两次生成：第一轮保持原问题和输出约束，其答案仍是唯一评分依据；第二轮保留第一轮对话与相同视觉输入，追加固定追问 `Please explain your answer step by step.`。`--explanation_max_new_tokens` 只控制第二轮解释长度，必须为正整数；开关关闭时不会执行第二轮。
 
-启动脚本目前支持 Qwen3-VL（2B/8B/32B）、Qwen2.5-VL（7B/32B）和 InternVL3.5（2B/8B/14B/38B）的二轮解释。第二轮内容保存在样本日志的 `answer_explanations` 字段，并进入题目级对错矩阵；解释中的改口不会覆盖第一轮答案或改变分数。由于每题增加一次完整生成，运行时间和 token 用量会明显增加。完整的数据结构和研究注意事项见 [`ANSWER_EXPLANATION.md`](ANSWER_EXPLANATION.md)。
+启动脚本支持 Qwen3-VL、Qwen2.5-VL、Qwen3.5、InternVL3.5 和 Gemma 4 的二轮解释。第二轮内容保存在样本日志的 `answer_explanations` 字段，评分始终使用第一轮答案。每题会多执行一次生成。完整的数据结构见 [`ANSWER_EXPLANATION.md`](ANSWER_EXPLANATION.md)。
 
 ### 添加评估备注
 
@@ -278,18 +269,19 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b,internvl3_5_8b --benchmark vsiben
 bash evaluate_all_in_one.sh --model all --benchmark vsibench --num_processes 2 --num_frames 16
 ```
 
-## 结果汇总
+## 可选评估报告
 
-评估完成后，如果需要手动刷新 dashboard，可以执行：
+用 `--generate_reports true` 在评估结束后生成或更新评估看板和题目级对错矩阵。两者默认关闭，常规评估仍保存 `results.json` 和逐题日志 `vsibench.json`。
 
 ```bash
-python tools/update_eval_dashboard.py logs/YYYYMMDD/vsibench/path/to/results.json
+bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --limit 2 --generate_reports true
 ```
 
-生成或更新后的 dashboard 文件位于：
+看板写入 `docs/eval_dashboard.html` 和 `docs/eval_dashboard_data.json`。题目矩阵写入 `docs/eval_question_matrix.html` 和 `docs/eval_question_matrix.json`。也可以从已有日志生成报告，无须重跑评估。
 
-```text
-docs/eval_dashboard.html
+```bash
+python tools/update_eval_dashboard.py /path/to/run/results.json
+python tools/update_eval_question_matrix.py /path/to/run/vsibench.json
 ```
 
 评估记录表会保留全部历史记录，并显示 `数据版本`、`角色提示` 和 `备注` 列。Dashboard 默认展示最新评估记录对应的数据版本，图表按同一数据版本、同一模型、同一采样策略、同一输出模式和同一角色条件只取最新记录；如果需要对比不同采样数据源，可以在页面筛选器中切换数据版本或选择 `全部数据版本`。
@@ -406,21 +398,6 @@ VSI_LLM_EXTRACTOR_ENABLED=false \
 bash evaluate_all_in_one.sh --model qwen3vl_8b --answer_mode natural --limit 20
 ```
 
-评估结束写出 `vsibench.json` 样本日志后，会自动生成：
-
-```text
-docs/eval_question_matrix.json
-docs/eval_question_matrix.html
-```
-
-对错矩阵每条记录包含模型名称、采样策略、备注、题型、原题目、自然输出、受限输出、真实答案、选项内容、分数，以及选择题是否正确或数值题是否得分。
-
-如果需要从已有样本日志手动生成矩阵，可以执行：
-
-```bash
-python tools/update_eval_question_matrix.py logs/YYYYMMDD/vsibench/path/to/vsibench.json
-```
-
 ## Prompt 调试
 
 `qwen3vl.py` 适配器支持通过环境变量把真实送入模型的 prompt 落盘，用于排查模型是否收到了正确的问题、视觉消息和 chat template。默认不开启，不设置 `VSI_DEBUG_PROMPT_DIR` 时不会写任何调试文件。
@@ -476,7 +453,7 @@ Dashboard 支持从 Excel 题库生成水平基线，并叠加到 `指标对比`
 C:\Users\a2818\Desktop\QA\总问答数据.xlsx
 ```
 
-如果默认路径存在，评估结束更新 dashboard 时会自动计算并写入基线。也可以手动指定 Excel 文件刷新 dashboard：
+启用报告后，若默认路径存在，更新看板时会计算并写入基线。也可以手动指定 Excel 文件刷新看板。
 
 ```bash
 python tools/update_eval_dashboard.py --baseline_excel "C:\Users\a2818\Desktop\QA\总问答数据.xlsx"
@@ -518,3 +495,7 @@ python tools/update_eval_dashboard.py logs/YYYYMMDD/vsibench/path/to/results.jso
 这些基线不是模型结果，只是“地板线”：用来判断模型在某个题型上是否明显超过随机猜、答案分布偏置，或数值题的常数猜测策略。
 
 随机基线、频率基线和数值题常数基线仅在 Dashboard 中作为参考线展示，不参与 `overall` 计算。
+
+## 致谢与许可
+
+评估代码改编自 [Thinking in Space](https://github.com/vision-x-nyu/thinking-in-space)，并使用 [lmms-eval](https://github.com/EvolvingLMMs-Lab/lmms-eval) 的评估框架。代码许可见 [LICENSE](LICENSE)。

@@ -45,6 +45,8 @@ bash evaluate_all_in_one.sh \
 
 ## 题目对错矩阵
 
+评估时追加 `--generate_reports true` 可生成矩阵。默认评估仅将解释保存到逐题日志。
+
 `tools/update_eval_question_matrix.py` 生成的矩阵现在使用以下字段：
 
 - `first_turn_prediction`：第一轮原始文本，包括历史自然回答 / CoT 输出。

@@ -84,24 +84,8 @@ metrics = [
     "capture_metric",
     "Levenshtein",
 ]
-llava_next = [
+deepspeed = [
     "deepspeed"
-]
-vila = [
-    "s2wrapper@git+https://github.com/bfshi/scaling_on_scales"
-]
-gemini = [
-    "google-generativeai",
-]
-reka = [
-    "httpx==0.23.3",
-    "reka-api",
-]
-all = [
-    "llava_next",
-    "vila",
-    "gemini",
-    "reka",
 ]
 
 [tool.setuptools.packages.find]

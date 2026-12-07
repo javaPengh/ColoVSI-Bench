@@ -196,6 +196,12 @@ def parse_eval_args() -> argparse.Namespace:
         help="If True, write out all model outputs and documents for per-sample measurement and post-hoc analysis",
     )
     parser.add_argument(
+        "--generate_reports",
+        type=_bool_arg_type,
+        default=False,
+        help="Generate the evaluation dashboard and VSI-Bench question matrix (true or false; default: false). Requires --output_path and enables sample logging.",
+    )
+    parser.add_argument(
         "--wandb_log_samples",
         action="store_true",
         default=False,
@@ -318,11 +324,7 @@ def cli_evaluate(args: Union[argparse.Namespace, None] = None) -> None:
 
     # Check if no arguments were passed after parsing
     if len(sys.argv) == 1:
-        print("┌───────────────────────────────────────────────────────────────────────────────┐")
-        print("│ Please provide arguments to evaluate the model. e.g.                          │")
-        print("│ `lmms-eval --model llava --model_path liuhaotian/llava-v1.6-7b --tasks okvqa` │")
-        print("│ Use `lmms-eval --help` for more information.                                  │")
-        print("└───────────────────────────────────────────────────────────────────────────────┘")
+        print("Use `lmms-eval --help` for CLI options or `bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --limit 2` for a smoke run.")
         sys.exit(1)
 
     if args.wandb_args:
@@ -409,6 +411,7 @@ def cli_evaluate(args: Union[argparse.Namespace, None] = None) -> None:
 
 def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
     args.role_prompt = _bool_arg_type(getattr(args, "role_prompt", False))
+    args.generate_reports = _bool_arg_type(getattr(args, "generate_reports", False))
     os.environ["VSI_ROLE_PROMPT"] = str(args.role_prompt).lower()
     selected_task_list = args.tasks.split(",") if args.tasks else None
 
@@ -427,10 +430,10 @@ def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
 
     evaluation_tracker = EvaluationTracker(**evaluation_tracker_args)
 
-    if args.predict_only:
+    if args.predict_only or args.generate_reports:
         args.log_samples = True
-    if (args.log_samples or args.predict_only) and not args.output_path:
-        raise ValueError("Specify --output_path if providing --log_samples or --predict_only")
+    if args.log_samples and not args.output_path:
+        raise ValueError("Specify --output_path if enabling --log_samples, --predict_only, or --generate_reports")
 
     if args.fewshot_as_multiturn and args.apply_chat_template is False:
         raise ValueError("If fewshot_as_multiturn is set, apply_chat_template must be set to True.")
@@ -477,7 +480,7 @@ def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
         eval_logger.info(log_message)
         for task_name in sorted(task_manager.list_all_tasks()):
             try:
-                task_dict = get_task_dict([task_name], model_name="llava")
+                task_dict = get_task_dict([task_name], model_name=args.model)
                 task_obj = task_dict[task_name]
                 if type(task_obj) == tuple:
                     group, task_obj = task_obj
@@ -571,27 +574,28 @@ def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
 
         if args.output_path:
             args.output_path.mkdir(parents=True, exist_ok=True)
-            result_file_path = path.joinpath("results.json")
+            result_file_path = args.output_path / "results.json"
             if result_file_path.exists():
                 eval_logger.warning(f"Output file {result_file_path} already exists and will be overwritten.")
 
-            result_file_path.open("w").write(dumped)
-            try:
-                from tools.update_eval_dashboard import update_dashboard_from_result_file
+            result_file_path.write_text(dumped, encoding="utf-8")
+            if args.generate_reports:
+                try:
+                    from tools.update_eval_dashboard import update_dashboard_from_result_file
 
-                dashboard_paths = update_dashboard_from_result_file(result_file_path)
-                eval_logger.info(f"Updated evaluation dashboard: {dashboard_paths['html_path']}")
-            except Exception as error:
-                eval_logger.warning(f"Failed to update evaluation dashboard: {error}")
+                    dashboard_paths = update_dashboard_from_result_file(result_file_path)
+                    eval_logger.info(f"Updated evaluation dashboard: {dashboard_paths['html_path']}")
+                except Exception as error:
+                    eval_logger.warning(f"Failed to update evaluation dashboard: {error}")
             if args.log_samples:
                 for task_name, config in results["configs"].items():
                     filename = args.output_path.joinpath(f"{task_name}.json")
                     # Structure the data with 'args' and 'logs' keys
                     data_to_dump = {"args": vars(args), "model_configs": config, "logs": sorted(samples[task_name], key=lambda x: x["doc_id"]), "time": datetime_str}
                     samples_dumped = json.dumps(data_to_dump, indent=4, default=_handle_non_serializable, ensure_ascii=False)
-                    filename.open("w", encoding="utf-8").write(samples_dumped)
+                    filename.write_text(samples_dumped, encoding="utf-8")
                     eval_logger.info(f"Saved samples to {filename}")
-                    if task_name == "vsibench":
+                    if args.generate_reports and task_name == "vsibench":
                         try:
                             from tools.update_eval_question_matrix import update_question_matrix_from_sample_file
 

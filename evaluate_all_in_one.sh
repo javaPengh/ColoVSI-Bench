@@ -25,6 +25,7 @@ save_sample_frames="false"
 cuda_visible_devices="${CUDA_VISIBLE_DEVICES:-0}"
 answer_mode="restricted"
 role_prompt="false"
+generate_reports="false"
 explain_answer="false"
 explanation_max_new_tokens=2048
 gen_kwargs=""
@@ -36,7 +37,7 @@ data_version="${VSI_DATA_VERSION:-default}"
 extractor_provider="${VSI_LLM_EXTRACTOR_PROVIDER:-siliconflow}"
 extractor_model="${VSI_LLM_EXTRACTOR_MODEL:-}"
 
-available_models="gemini_3_1_pro,gemini_3_1_flash_lite,gpt5_4,llava_one_vision_1_5_4b,llava_one_vision_1_5_8b,llava_next_video_7b_qwen2,internvl3_5_2b,internvl3_5_8b,internvl3_5_14b,internvl3_5_38b,internvl3_5_30b_a3b,qwen2_5vl_7b,qwen2_5vl_32b,qwen3vl_2b,qwen3vl_8b,qwen3vl_32b,qwen3_5_27b,qwen3_5_35b_a3b,medmo_8b_next,lingshu_7b,lingshu_32b,medgemma_4b,medgemma_27b,gemma_3_4b,gemma_3_27b,gemma_4_12b,gemma_4_26b_a4b,gemma_4_31b,huatuogpt_vision_34b,colongpt,qwen2_5vl_72b_api,qwen3vl_235b_a22b_api,internvideo2_5_chat_8b"
+available_models="gemini_3_1_pro,gemini_3_1_flash_lite,gpt5_4,llava_one_vision_1_5_4b,llava_one_vision_1_5_8b,internvl3_5_2b,internvl3_5_8b,internvl3_5_14b,internvl3_5_38b,internvl3_5_30b_a3b,qwen2_5vl_7b,qwen2_5vl_32b,qwen3vl_2b,qwen3vl_8b,qwen3vl_32b,qwen3_5_27b,qwen3_5_35b_a3b,medmo_8b_next,lingshu_7b,lingshu_32b,medgemma_4b,medgemma_27b,gemma_3_4b,gemma_3_27b,gemma_4_12b,gemma_4_26b_a4b,gemma_4_31b,huatuogpt_vision_34b,colongpt,qwen2_5vl_72b_api,qwen3vl_235b_a22b_api,internvideo2_5_chat_8b"
 IFS=',' read -r -a models <<<"$available_models"
 
 while [[ $# -gt 0 ]]; do
@@ -120,6 +121,14 @@ while [[ $# -gt 0 ]]; do
         ;;
     --role_prompt)
         role_prompt="$2"
+        shift 2
+        ;;
+    --generate_reports)
+        generate_reports="${2:-}"
+        case "${generate_reports,,}" in
+        true|false) generate_reports="${generate_reports,,}" ;;
+        *) echo "--generate_reports requires true or false" >&2; exit 1 ;;
+        esac
         shift 2
         ;;
     --explain_answer)
@@ -322,23 +331,6 @@ for model in "${models[@]}"; do
         model_family="llava_onevision_1_5"
         model="llava_one_vision_1_5_8b_${num_frames}f"
         model_args="pretrained=~/.cache/modelscope/hub/models/lmms-lab/LLaVA-OneVision-1.5-8B-Instruct,attn_implementation=flash_attention_2,conv_template=qwen_1_5,model_name=llava_qwen,max_frames_num=$num_frames,max_pixels=301056"
-        ;;
-    "llava_one_vision_qwen2_72b_ov")
-        model_family="llava_onevision"
-        model="llava_one_vision_qwen2_72b_ov_${num_frames}f"
-        model_args="pretrained=lmms-lab/llava-onevision-qwen2-72b-ov-sft,conv_template=qwen_1_5,model_name=llava_qwen,max_frames_num=$num_frames,device_map=auto"
-        num_processes=1
-        ;;
-    "llava_next_video_7b_qwen2")
-        model_family="llava_vid"
-        model="llava_next_video_7b_qwen2_${num_frames}f"
-        model_args="pretrained=~/.cache/modelscope/hub/models/QwenCollection/LLaVA-NeXT-Video-7B-Qwen2/,video_decode_backend=decord,conv_template=qwen_1_5,max_frames_num=$num_frames"
-        ;;
-    "llava_next_video_72b_qwen2")
-        model_family="llava_vid"
-        model="llava_next_video_72b_qwen2_${num_frames}f"
-        model_args="pretrained=lmms-lab/LLaVA-NeXT-Video-72B-Qwen2,video_decode_backend=decord,conv_template=qwen_1_5,max_frames_num=$num_frames,device_map=auto"
-        num_processes=1
         ;;
     "internvl3_5_2b")
         model_family="internvl3_5"
@@ -583,7 +575,7 @@ for model in "${models[@]}"; do
         --output_path $output_path/$benchmark \
         --timezone $timezone"
 
-    evaluate_script="$evaluate_script --role_prompt $role_prompt"
+    evaluate_script="$evaluate_script --role_prompt $role_prompt --generate_reports $generate_reports"
 
     if [ "$use_wandb_args" = true ]; then
         evaluate_script="$evaluate_script \

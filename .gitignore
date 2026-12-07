@@ -22,8 +22,6 @@ scripts/
 wandb/
 SimSun.ttf
 submissions/
-lmms_eval/tasks/hallusion_bench/hallusion_output_vs_model.json
-lmms_eval/tasks/hallusion_bench/hallusion_output_vd_model.json
 zk.log
 cache_dir
 ckpt
@@ -37,8 +35,6 @@ logs/
 llava-video/
 Video-MME/
 VATEX/
-lmms_eval/tasks/vatex/__pycache__/utils.cpython-310.pyc
-lmms_eval/tasks/mlvu/__pycache__/utils.cpython-310.pyc
 agent_rules
 .cursor/
 AGENTS.md
