@@ -47,7 +47,7 @@ def _install_lightweight_import_stubs():
 
     if _missing_module("yaml"):
         yaml_stub = types.ModuleType("yaml")
-        yaml_stub.safe_load = lambda text: {"dataset_kwargs": {"cache_dir": "vsibench"}}
+        yaml_stub.safe_load = lambda text: {"dataset_kwargs": {"cache_dir": "colovsi_bench"}}
         sys.modules["yaml"] = yaml_stub
 
 
@@ -61,7 +61,7 @@ except ImportError:
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Check the exact VSI-Bench answer extraction result for a model output.",
+        description="Check the exact ColoVSI-Bench answer extraction result for a model output.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Examples:
   python lmms_eval/tasks/vsibench/check_answer_extraction.py --answer-type numeric --text "Final answer: 10."
@@ -73,7 +73,7 @@ If --text is omitted, the script starts a paste-friendly interactive mode. Paste
 multi-line model output, then type a line containing only END.
 """,
     )
-    parser.add_argument("--answer-type", choices=["numeric", "choice", "both"], default="numeric", help="Which VSI-Bench extraction branch to run.")
+    parser.add_argument("--answer-type", choices=["numeric", "choice", "both"], default="numeric", help="Which ColoVSI-Bench extraction branch to run.")
     parser.add_argument("--answer-mode", choices=["natural", "restricted"], default="natural", help="natural requires a Final answer line; restricted parses raw direct output.")
     parser.add_argument("--text", help="Model output text to extract from. If omitted, stdin is used.")
     parser.add_argument("--end-marker", default="END", help="Interactive paste terminator line when --text is omitted.")

@@ -20,9 +20,9 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.score_vsibench_subset import resolve_result_files
 from tools import update_eval_dashboard as dashboard
 from tools import update_eval_question_matrix as matrix
+from tools.score_vsibench_subset import resolve_result_files, score_result_file
 
 
 class EvaluationReportTests(unittest.TestCase):
@@ -53,6 +53,9 @@ class EvaluationReportTests(unittest.TestCase):
                 for report in (dashboard_data, dashboard_html, matrix_data, matrix_html):
                     self.assertEqual(report.is_file(), expected, report.name)
                 self.assertEqual("--baseline_excel" in messages.getvalue(), expected)
+                if expected:
+                    self.assertIn("<title>ColoVSI-Bench Evaluation Dashboard</title>", dashboard_html.read_text(encoding="utf-8"))
+                    self.assertIn("<title>ColoVSI-Bench · 题目分析</title>", matrix_html.read_text(encoding="utf-8"))
 
     def test_invalid_baseline_excel_reports_hint_and_uses_cached_baselines(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -69,14 +72,20 @@ class EvaluationReportTests(unittest.TestCase):
                     self.assertEqual(json.loads(data_path.read_text(encoding="utf-8"))["baselines"], baselines)
                     self.assertTrue(html_path.is_file())
 
-    def test_subset_statistics_find_new_and_historical_logs(self):
+    def test_subset_statistics_use_new_logs_by_default_and_accept_explicit_legacy_logs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            paths = [root / "20261207" / task / "run" / f"{task}.json" for task in ("colovsi_bench", "vsibench")]
-            for path in paths:
+            score = {"question_id": "1", "question": "Which side?", "options": ["A. left", "B. right"], "ground_truth": "A", "prediction": "A", "question_type": "object_rel_direction", "accuracy": 1}
+            current = root / "20261207/colovsi_bench/run/colovsi_bench.json"
+            historical = root / "20261207/vsibench/run/vsibench.json"
+            for path, metric in ((current, "colovsi_bench_score"), (historical, "vsibench_score")):
                 path.parent.mkdir(parents=True)
-                path.write_text("{}", encoding="utf-8")
-            self.assertEqual(resolve_result_files(None, root, ["20261207"]), sorted(paths))
+                path.write_text(json.dumps({"logs": [{metric: score}]}), encoding="utf-8")
+                self.assertEqual(score_result_file(path, ["1"])[0]["overall"], 100)
+            self.assertEqual(resolve_result_files(None, root, None), [current])
+            self.assertEqual(resolve_result_files(None, root, ["20261207"]), [current])
+            self.assertEqual(resolve_result_files(None, root, ["20261206"]), [])
+            self.assertEqual(resolve_result_files([str(historical)], root, ["20261207"]), [historical])
 
     @staticmethod
     def load_cli():

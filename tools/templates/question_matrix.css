@@ -11,7 +11,6 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .brand { display: flex; gap: 12px; align-items: center; text-decoration: none; color: var(--ink); font-weight: 650; letter-spacing: -.3px; }
 .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: var(--ink); color: white; border-radius: 8px; font: 700 16px Georgia, serif; }
 .brand-divider { color: #b6c1ca; margin: 0 7px; font-weight: 400; }.brand-section { font-weight: 400; color: var(--muted); }
-.tag { color: #62708a; border: 1px solid var(--line); padding: 3px 10px; border-radius: 5px; font-size: 11px; letter-spacing: 1px; }
 main { max-width: 1920px; margin: auto; padding: 36px 3.4vw 20px; }
 .heading { display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 28px; }
 .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 2px; color: var(--blue); margin-bottom: 9px; }

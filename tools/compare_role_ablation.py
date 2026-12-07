@@ -1,4 +1,4 @@
-"""Compare two explicit VSI-Bench sample logs with paired questions and fixed settings."""
+"""Compare paired ColoVSI-Bench runs with and without the expert role prompt."""
 
 import argparse
 import csv
@@ -16,7 +16,7 @@ except ModuleNotFoundError:
     from update_eval_question_matrix import build_question_rows
 
 
-# These are the question types included in VSI-Bench's Overall macro average.
+# Question types included in the ColoVSI-Bench overall score.
 OVERALL_TYPES = {"object_counting", "action_counting", "object_rel_direction", "fold_rel_depth", "route_planning", "object_order", "action_order", "polyp_size_estimation"}
 CONTROL_ARGS = ("model", "tasks", "data_version", "answer_mode", "gen_kwargs", "seed", "limit", "num_fewshot", "batch_size")
 CSV_FIELDS = (
@@ -247,8 +247,8 @@ def write_outputs(rows, summary, prefix):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", required=True, type=Path, help="VSI-Bench sample JSON with role_prompt=false (historical missing field also means false).")
-    parser.add_argument("--expert", required=True, type=Path, help="VSI-Bench sample JSON with role_prompt=true.")
+    parser.add_argument("--baseline", required=True, type=Path, help="ColoVSI-Bench sample JSON with role_prompt=false (historical missing field also means false).")
+    parser.add_argument("--expert", required=True, type=Path, help="ColoVSI-Bench sample JSON with role_prompt=true.")
     parser.add_argument("--output_prefix", type=Path, default=Path("docs/role_ablation/compare"))
     parser.add_argument("--bootstrap_resamples", type=int, default=2000, help="Number of paired bootstrap samples; 0 disables confidence intervals.")
     parser.add_argument("--seed", type=int, default=42)

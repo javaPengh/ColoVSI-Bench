@@ -18,15 +18,15 @@ if not col_name:
     col_name = df.columns[0]
 
 # Generate the dictionary mapping
-mapping = {"vsibench": {}}
+mapping = {"colovsi_bench": {}}
 
 for index, row in df.iterrows():
     # Convert id to string or keep as int based on data, here we use str for safety
     q_id = str(row[col_name])
-    mapping["vsibench"][q_id] = []
+    mapping["colovsi_bench"][q_id] = []
 
 # Write to data/keyframe_mapping.json
 with open("data/keyframe_mapping.json", "w", encoding="utf-8") as f:
     json.dump(mapping, f, indent=4, ensure_ascii=False)
 
-print(f"Successfully generated keyframe mapping for {len(mapping['vsibench'])} questions.")
+print(f"Successfully generated keyframe mapping for {len(mapping['colovsi_bench'])} questions.")

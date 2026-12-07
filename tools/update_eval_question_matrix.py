@@ -77,7 +77,7 @@ def build_question_rows(sample_data, sample_path):
 
     rows = []
     for log in sample_data.get("logs", []):
-        score_doc = log.get("vsibench_score") or {}
+        score_doc = log.get("colovsi_bench_score") or log.get("vsibench_score") or {}
         doc = log.get("doc") or {}
         source_doc = {**doc, **score_doc}
         eval_doc_id = log.get("doc_id")
@@ -436,7 +436,7 @@ def _relative_or_absolute(path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build VSI-Bench question-level answer matrix from a sample JSON file.")
+    parser = argparse.ArgumentParser(description="Build the ColoVSI-Bench question matrix from a sample JSON file.")
     parser.add_argument("sample_file", nargs="?", help="Path to a task sample JSON file, e.g. logs/.../colovsi_bench.json")
     parser.add_argument("--data_path", default=str(DEFAULT_DATA_PATH), help="Output JSON path.")
     parser.add_argument("--html_path", default=str(DEFAULT_HTML_PATH), help="Output HTML path.")

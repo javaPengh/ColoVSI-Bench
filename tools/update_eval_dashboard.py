@@ -532,7 +532,7 @@ def render_dashboard_html(data):
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VSI-Bench Evaluation Dashboard</title>
+  <title>ColoVSI-Bench Evaluation Dashboard</title>
   <style>
     :root {{ color-scheme: light; --bg:#f7f8fa; --panel:#ffffff; --ink:#1f2937; --muted:#667085; --line:#d7dce3; --accent:#2563eb; --accent2:#0f9f6e; --warn:#b45309; }}
     * {{ box-sizing: border-box; }}
@@ -578,7 +578,7 @@ def render_dashboard_html(data):
 </head>
 <body>
   <header>
-    <h1>VSI-Bench Evaluation Dashboard</h1>
+    <h1>ColoVSI-Bench Evaluation Dashboard</h1>
     <div class="subtle">Static report generated from lmms-eval results and model token usage.</div>
   </header>
   <main>

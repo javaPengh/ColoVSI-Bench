@@ -29,7 +29,7 @@ def sample(explanations=None):
         "target": "A",
         "resps": [["B"]],
         "filtered_resps": ["B"],
-        "vsibench_score": {"accuracy": 0, "prediction": "B", "natural_prediction": "OLD FIRST-TURN COT"},
+        "colovsi_bench_score": {"accuracy": 0, "prediction": "B", "natural_prediction": "OLD FIRST-TURN COT"},
     }
     if explanations is not None:
         log["answer_explanations"] = explanations
@@ -43,7 +43,7 @@ def sample(explanations=None):
 class QuestionMatrixTests(unittest.TestCase):
     def test_second_turn_only_and_first_answer_still_scored(self):
         data = sample([[{"answer": "B", "prompt": "Please explain your answer step by step.", "explanation": "Actually I think A."}]])
-        row = matrix.build_question_rows(data, ROOT / "logs/test/vsibench.json")[0]
+        row = matrix.build_question_rows(data, ROOT / "logs/test/colovsi_bench.json")[0]
         self.assertEqual(row["natural_prediction"], "Actually I think A.")
         self.assertEqual(row["first_turn_prediction"], "B")
         self.assertEqual(row["restricted_prediction"], "B")
@@ -125,6 +125,7 @@ class QuestionMatrixTests(unittest.TestCase):
     def test_numeric_scores_and_legacy_comparison_keep_their_meaning(self):
         data = sample([[{"answer": "2", "explanation": "explanation"}]])
         data["logs"][0]["doc"]["answer_type"] = "numeric"
+        del data["logs"][0]["colovsi_bench_score"]
         data["logs"][0]["vsibench_score"] = {matrix.MRA_METRIC: 0.5, "prediction": "2"}
         row = matrix.build_question_rows(data, ROOT / "x.json")[0]
         self.assertEqual(row["score"], 50)

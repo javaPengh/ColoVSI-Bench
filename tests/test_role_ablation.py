@@ -41,9 +41,13 @@ def prompt_namespace():
     return namespace
 
 
+def task_config():
+    source = (ROOT / "lmms_eval/tasks/vsibench/colovsi_bench.yaml").read_text(encoding="utf-8")
+    return yaml.safe_load("\n".join(line for line in source.splitlines() if "!function" not in line))
+
+
 def task_kwargs():
-    source = (ROOT / "lmms_eval/tasks/vsibench/vsibench.yaml").read_text(encoding="utf-8")
-    return yaml.safe_load("\n".join(line for line in source.splitlines() if "!function" not in line))["lmms_eval_specific_kwargs"]
+    return task_config()["lmms_eval_specific_kwargs"]
 
 
 def sample(role=False):
@@ -61,12 +65,22 @@ def sample(role=False):
             "media_path": f"clip{index}.mp4",
         }
         logs.append(
-            {"doc_id": index, "doc": doc, "target": doc["ground_truth"], "resps": [["A" if index == 1 else "B" if index == 0 else "3"]], "vsibench_score": {metric: score, "prediction": "A" if index == 1 else "B" if index == 0 else "3"}}
+            {"doc_id": index, "doc": doc, "target": doc["ground_truth"], "resps": [["A" if index == 1 else "B" if index == 0 else "3"]], "colovsi_bench_score": {metric: score, "prediction": "A" if index == 1 else "B" if index == 0 else "3"}}
         )
     return {"args": {"model": "qwen3vl", "model_args": "max_frames_num=16", "data_version": "v1", "role_prompt": role}, "logs": logs}
 
 
 class PromptTests(unittest.TestCase):
+    def test_configured_metric_matches_the_emitted_sample_score(self):
+        config = task_config()
+        doc = dict(sample()["logs"][0]["doc"])
+        with patch.dict(os.environ, {"VSI_ANSWER_MODE": "restricted", "VSI_LLM_EXTRACTOR_ENABLED": "false"}):
+            scores = prompt_namespace()["vsibench_process_results"](doc, ["A"])
+        self.assertEqual(config["task"], "colovsi_bench")
+        self.assertEqual(config["dataset_kwargs"]["cache_dir"], "colovsi_bench")
+        self.assertEqual(config["metric_list"][0]["metric"], "colovsi_bench_score")
+        self.assertEqual(scores["colovsi_bench_score"]["accuracy"], 1)
+
     def test_only_role_sentence_changes_across_input_and_answer_modes(self):
         render = prompt_namespace()["vsibench_doc_to_text"]
         kwargs = task_kwargs()

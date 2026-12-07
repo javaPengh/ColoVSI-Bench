@@ -433,7 +433,7 @@ def write_html(rows, natural_path, direct_path, path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Compare InternVL3.5 natural and direct answers for the target VSI-Bench run.")
+    parser = argparse.ArgumentParser(description="Compare InternVL3.5 natural and direct answers for the target ColoVSI-Bench run.")
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)
     parser.add_argument("--html", type=Path, default=DEFAULT_HTML)

@@ -36,9 +36,9 @@ def main():
     parser = argparse.ArgumentParser(description="Score existing ColoVSI-Bench sample logs on a selected question subset.")
     parser.add_argument("--ids", help="Optional txt/csv/json/xlsx file containing selected question ids. If omitted, the built-in 287 ids are used.")
     parser.add_argument("--id-column", default="id", help="Column/key name for ids in csv/json/xlsx when --ids is provided.")
-    parser.add_argument("--results", nargs="+", help="Optional sample JSON files or glob patterns (colovsi_bench.json or historical vsibench.json).")
+    parser.add_argument("--results", nargs="+", help="Optional paths or glob patterns for colovsi_bench.json sample logs.")
     parser.add_argument("--log-root", default="logs", help="Root directory that contains dated evaluation folders.")
-    parser.add_argument("--dates", nargs="+", default=["20260813", "20260814", "20260815", "20260816"], help="Date folders under --log-root to scan when --results is not provided.")
+    parser.add_argument("--dates", nargs="+", help="Limit automatic discovery to these date folders under --log-root.")
     parser.add_argument("--output", default="subset_scores.xlsx", help="Output .xlsx path.")
     parser.add_argument("--strict", action="store_true", help="Fail if any result file misses selected ids.")
     args = parser.parse_args()
@@ -74,24 +74,23 @@ def score_result_file(path, target_ids):
     if not isinstance(logs, list):
         raise SystemExit(f"{path} does not have a top-level logs list.")
 
-    logs_by_id = {}
+    scores_by_id = {}
     for log in logs:
-        score_doc = log.get("vsibench_score") or {}
+        score_doc = log.get("colovsi_bench_score") or log.get("vsibench_score") or {}
         doc = log.get("doc") or {}
         item_id = first_id(score_doc, doc, log)
         if item_id:
-            logs_by_id[item_id] = log
+            scores_by_id[item_id] = score_doc or doc
 
     scores_by_type = {}
     missing_ids = []
     details = []
     model = model_name(data, path)
     for item_id in target_ids:
-        log = logs_by_id.get(item_id)
-        if log is None:
+        score_doc = scores_by_id.get(item_id)
+        if score_doc is None:
             missing_ids.append(item_id)
             continue
-        score_doc = log.get("vsibench_score") or log.get("doc") or {}
         require_keys(score_doc, ["question", "options", "ground_truth", "prediction"], path, item_id)
         question_type = str(score_doc.get("question_type") or "").strip()
         score = item_score(score_doc)
@@ -258,7 +257,7 @@ def expand_result_paths(patterns):
 def resolve_result_files(results, log_root, dates):
     if results:
         return expand_result_paths(results)
-    patterns = [str(Path(log_root) / date / task / "*" / f"{task}.json") for date in dates for task in ("colovsi_bench", "vsibench")]
+    patterns = [str(Path(log_root) / date / "colovsi_bench" / "*" / "colovsi_bench.json") for date in (dates or ("*",))]
     return expand_result_paths(patterns)
 
 

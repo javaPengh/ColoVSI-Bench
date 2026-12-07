@@ -75,7 +75,7 @@ LLM_EXTRACTION_FAILURE_LABEL = "提取失败"
 
 hf_home = os.getenv("HF_HOME", "~/.cache/huggingface/")
 base_cache_dir = os.path.expanduser(hf_home)
-with open(Path(__file__).parent / "vsibench.yaml", "r") as f:
+with open(Path(__file__).parent / "colovsi_bench.yaml", "r") as f:
     raw_data = f.readlines()
     safe_data = []
     for i, line in enumerate(raw_data):
@@ -181,7 +181,7 @@ def vsibench_doc_to_text(doc, lmms_eval_specific_kwargs=None):
     if _to_bool(os.getenv("VSI_ROLE_PROMPT", "false")):
         role_prompt = lmms_eval_specific_kwargs.get("role_prompt", "").strip()
         if not role_prompt:
-            raise ValueError("role_prompt is enabled but no role_prompt text is configured in vsibench.yaml.")
+            raise ValueError("role_prompt is enabled but no role_prompt text is configured in colovsi_bench.yaml.")
 
     if _is_blind_visual_input_mode():
         pre_prompt = ""
@@ -595,7 +595,7 @@ def vsibench_process_results(doc, results):
     else:
         raise ValueError(f"Unknown answer type: {doc['answer_type']}")
 
-    return {"vsibench_score": doc}
+    return {"colovsi_bench_score": doc}
 
 
 def _ensure_answer_type_column(results):
