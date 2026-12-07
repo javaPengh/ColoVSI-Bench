@@ -8,7 +8,7 @@ export NCCL_IB_DISABLE=1
 export OPENAI_API_KEY="" # API KEY FOR OPENAI CHATGPT
 export GOOGLE_API_KEY="" # API KEY FOR GOGOLE GEMINI
 
-benchmark=vsibench
+benchmark=colovsi_bench
 timezone="Asia/Shanghai"
 output_path=logs/$(TZ="$timezone" date "+%Y%m%d")
 num_processes=4

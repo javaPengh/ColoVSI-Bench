@@ -68,7 +68,7 @@ python tools/update_eval_question_matrix.py --refresh_only
 此命令同时更新矩阵 JSON 与 HTML。首次迁移旧数据时，如果源日志存在，会从源日志重新构建记录；否则保留历史答案与评分，把原“自然输出”移入 `first_turn_prediction`，解释显示“未生成”。不会生成、推断或伪造第二轮解释。源日志以后恢复可用时，显式重新导入：
 
 ```bash
-python tools/update_eval_question_matrix.py /path/to/run/vsibench.json
+python tools/update_eval_question_matrix.py /path/to/run/colovsi_bench.json
 ```
 
 针对某个数据版本的矩阵，可追加 `--data_path docs/<版本目录>/eval_question_matrix.json --html_path docs/<版本目录>/eval_question_matrix.html`。

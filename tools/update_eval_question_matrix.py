@@ -437,7 +437,7 @@ def _relative_or_absolute(path):
 
 def main():
     parser = argparse.ArgumentParser(description="Build VSI-Bench question-level answer matrix from a sample JSON file.")
-    parser.add_argument("sample_file", nargs="?", help="Path to a task sample JSON file, e.g. logs/.../vsibench.json")
+    parser.add_argument("sample_file", nargs="?", help="Path to a task sample JSON file, e.g. logs/.../colovsi_bench.json")
     parser.add_argument("--data_path", default=str(DEFAULT_DATA_PATH), help="Output JSON path.")
     parser.add_argument("--html_path", default=str(DEFAULT_HTML_PATH), help="Output HTML path.")
     parser.add_argument("--refresh_only", action="store_true", help="Migrate existing matrix rows and regenerate HTML; reload legacy source logs when available.")

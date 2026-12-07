@@ -199,7 +199,7 @@ def parse_eval_args() -> argparse.Namespace:
         "--generate_reports",
         type=_bool_arg_type,
         default=False,
-        help="Generate the evaluation dashboard and VSI-Bench question matrix (true or false; default: false). Requires --output_path and enables sample logging.",
+        help="Generate the evaluation dashboard and ColoVSI-Bench question matrix (true or false; default: false). Requires --output_path and enables sample logging.",
     )
     parser.add_argument(
         "--wandb_log_samples",
@@ -595,7 +595,7 @@ def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
                     samples_dumped = json.dumps(data_to_dump, indent=4, default=_handle_non_serializable, ensure_ascii=False)
                     filename.write_text(samples_dumped, encoding="utf-8")
                     eval_logger.info(f"Saved samples to {filename}")
-                    if args.generate_reports and task_name == "vsibench":
+                    if args.generate_reports and task_name == "colovsi_bench":
                         try:
                             from tools.update_eval_question_matrix import update_question_matrix_from_sample_file
 

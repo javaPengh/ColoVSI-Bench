@@ -33,10 +33,10 @@ TARGET_IDS = [
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score existing VSI-Bench per-sample result files on a selected question subset.")
+    parser = argparse.ArgumentParser(description="Score existing ColoVSI-Bench sample logs on a selected question subset.")
     parser.add_argument("--ids", help="Optional txt/csv/json/xlsx file containing selected question ids. If omitted, the built-in 287 ids are used.")
     parser.add_argument("--id-column", default="id", help="Column/key name for ids in csv/json/xlsx when --ids is provided.")
-    parser.add_argument("--results", nargs="+", help="Optional explicit vsibench.json files or glob patterns.")
+    parser.add_argument("--results", nargs="+", help="Optional sample JSON files or glob patterns (colovsi_bench.json or historical vsibench.json).")
     parser.add_argument("--log-root", default="logs", help="Root directory that contains dated evaluation folders.")
     parser.add_argument("--dates", nargs="+", default=["20260813", "20260814", "20260815", "20260816"], help="Date folders under --log-root to scan when --results is not provided.")
     parser.add_argument("--output", default="subset_scores.xlsx", help="Output .xlsx path.")
@@ -258,7 +258,7 @@ def expand_result_paths(patterns):
 def resolve_result_files(results, log_root, dates):
     if results:
         return expand_result_paths(results)
-    patterns = [str(Path(log_root) / date / "vsibench" / "*" / "vsibench.json") for date in dates]
+    patterns = [str(Path(log_root) / date / task / "*" / f"{task}.json") for date in dates for task in ("colovsi_bench", "vsibench")]
     return expand_result_paths(patterns)
 
 

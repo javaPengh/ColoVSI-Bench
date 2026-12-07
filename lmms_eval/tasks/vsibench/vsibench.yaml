@@ -3,7 +3,7 @@ dataset_kwargs:
   token: True
   cache_dir: vsibench
   video: True
-task: vsibench
+task: colovsi_bench
 test_split: test
 output_type: generate_until
 process_docs: !function utils.process_docs

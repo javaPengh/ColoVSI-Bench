@@ -2,6 +2,8 @@
 
 ColoVSI-Bench 用结肠镜图像和视频问答评估多模态模型的空间理解能力。统一评估入口为 `evaluate_all_in_one.sh`。
 
+任务 ID 为 `colovsi_bench`。统一启动脚本默认使用此任务，直接运行 `lmms-eval` 时传入 `--tasks colovsi_bench`。
+
 默认在 `logs/` 下保存评估分数、token 用量和逐题结果。追加 `--generate_reports true` 可同时更新评估看板和题目级对错矩阵。
 
 ## 数据目录
@@ -119,13 +121,13 @@ bash evaluate_all_in_one.sh --model gemma_4_12b --num_processes 1 --cuda_visible
 ### 单进程评估
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen2_5vl_72b_api --benchmark vsibench --num_processes 1
+bash evaluate_all_in_one.sh --model qwen2_5vl_72b_api --benchmark colovsi_bench --num_processes 1
 ```
 
 ### Qwen2.5-VL-32B 本地评估
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen2_5vl_32b --benchmark vsibench --num_processes 1 --cuda_visible_devices 0,1,2,3
+bash evaluate_all_in_one.sh --model qwen2_5vl_32b --benchmark colovsi_bench --num_processes 1 --cuda_visible_devices 0,1,2,3
 ```
 
 `qwen2_5vl_32b` 使用 `device_map=auto` 将模型分配到 `CUDA_VISIBLE_DEVICES` 指定的 GPU，因此固定以单进程启动；例如可用 `--cuda_visible_devices 0,1,2,3` 指定四张卡。
@@ -133,7 +135,7 @@ bash evaluate_all_in_one.sh --model qwen2_5vl_32b --benchmark vsibench --num_pro
 ### InternVL3.5-38B 四卡评估
 
 ```bash
-bash evaluate_all_in_one.sh --model internvl3_5_38b --benchmark vsibench --data_version all --num_frames 32 --num_processes 1 --cuda_visible_devices 2,3,4,5 --limit 2
+bash evaluate_all_in_one.sh --model internvl3_5_38b --benchmark colovsi_bench --data_version all --num_frames 32 --num_processes 1 --cuda_visible_devices 2,3,4,5 --limit 2
 ```
 
 先短测，再去掉 `--limit 2` 运行完整评估。38B 使用单进程模型并行，启动脚本配置为 `device_map=balanced,vision_batch_size=1,gpu_memory_reserve_gib=4`：按各卡当前空闲显存减去 4 GiB 后分配权重，为视觉激活和语言模型 KV cache 留出空间；视觉编码按图块分批执行，保留全部采样帧、顺序及分辨率。显存预算不足时 Accelerate 可能将部分权重卸载到 CPU，速度会下降。
@@ -145,37 +147,37 @@ bash evaluate_all_in_one.sh --model internvl3_5_38b --benchmark vsibench --data_
 ### 多进程评估
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2
 ```
 
 ### 均匀采样 16 帧
 
 ```bash
-bash evaluate_all_in_one.sh --model internvl3_5_8b --benchmark vsibench --num_processes 2 --num_frames 16
+bash evaluate_all_in_one.sh --model internvl3_5_8b --benchmark colovsi_bench --num_processes 2 --num_frames 16
 ```
 
 ### 均匀采样 32 帧
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --num_frames 32
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --num_frames 32
 ```
 
 ### 自己控制 1fps 采样
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --video_sample_fps 1
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --video_sample_fps 1
 ```
 
 ### 指定关键帧采样
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --video_sampling_strategy specific
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --video_sampling_strategy specific
 ```
 
 ### 保存采样帧用于核查
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --num_frames 16 --save_sample_frames true
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --num_frames 16 --save_sample_frames true
 ```
 
 `--save_sample_frames` 默认关闭，正常评估不会写出采样帧，避免大量 JPG I/O 拖慢评估。传 `true`、`1` 或 `yes` 时会开启保存，采样帧会写入 `sample_frames/{model}-{sampling}/...` 目录；关闭时可传 `false`、`0` 或 `no`。该开关只影响是否额外落盘核查帧，不改变抽帧策略本身。
@@ -183,19 +185,19 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_proces
 ### Qwen API 上传视频并由平台按 1fps 采样
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen2_5vl_72b_api --benchmark vsibench --num_processes 1 --video_input_mode file --video_sample_fps 1
+bash evaluate_all_in_one.sh --model qwen2_5vl_72b_api --benchmark colovsi_bench --num_processes 1 --video_input_mode file --video_sample_fps 1
 ```
 
 ### 盲测
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --visual_input_mode none
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --visual_input_mode none
 ```
 
 ### 自然输出
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 1 --limit 2 --answer_mode natural
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 1 --limit 2 --answer_mode natural
 ```
 
 ### 第一轮回答后追加第二轮解释
@@ -203,7 +205,7 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_proces
 ```bash
 bash evaluate_all_in_one.sh \
   --model qwen3vl_8b \
-  --benchmark vsibench \
+  --benchmark colovsi_bench \
   --data_version 240_sample \
   --num_frames 32 \
   --num_processes 1 \
@@ -219,7 +221,7 @@ bash evaluate_all_in_one.sh \
 ### 添加评估备注
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --num_frames 16 --run_note "prompt=v2 temperature=0 data=sampleA"
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --num_frames 16 --run_note "prompt=v2 temperature=0 data=sampleA"
 ```
 
 ### 结肠镜专家角色消融
@@ -242,8 +244,8 @@ Dashboard 和题目矩阵支持角色条件筛选；Dashboard 按角色条件分
 
 ```bash
 python tools/compare_role_ablation.py \
-  --baseline logs/role_ablation/no_role/vsibench/<无角色运行目录>/vsibench.json \
-  --expert logs/role_ablation/expert/vsibench/<专家运行目录>/vsibench.json \
+  --baseline logs/role_ablation/no_role/colovsi_bench/<无角色运行目录>/colovsi_bench.json \
+  --expert logs/role_ablation/expert/colovsi_bench/<专家运行目录>/colovsi_bench.json \
   --output_prefix docs/role_ablation/qwen3vl_8b
 ```
 
@@ -252,7 +254,7 @@ python tools/compare_role_ablation.py \
 ### 使用新的采样数据版本
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --num_frames 16 --data_version new_sample_202606
+bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark colovsi_bench --num_processes 2 --num_frames 16 --data_version new_sample_202606
 ```
 
 `--data_version` 会写入 `results.json` 的 `config.data_version`，并同步进入 `docs/eval_dashboard_data.json` 和 `docs/eval_question_matrix.json`。同一份 dashboard 中可以保留多个数据版本的历史记录，但页面默认只展示最新评估记录对应的数据版本；需要跨版本查看时，可以在页面筛选器中选择 `全部数据版本`。
@@ -260,18 +262,18 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_proces
 ### 评估多个模型
 
 ```bash
-bash evaluate_all_in_one.sh --model qwen3vl_8b,internvl3_5_8b --benchmark vsibench --num_processes 2 --num_frames 16
+bash evaluate_all_in_one.sh --model qwen3vl_8b,internvl3_5_8b --benchmark colovsi_bench --num_processes 2 --num_frames 16
 ```
 
 ### 评估全部模型
 
 ```bash
-bash evaluate_all_in_one.sh --model all --benchmark vsibench --num_processes 2 --num_frames 16
+bash evaluate_all_in_one.sh --model all --benchmark colovsi_bench --num_processes 2 --num_frames 16
 ```
 
 ## 可选评估报告
 
-用 `--generate_reports true` 在评估结束后生成或更新评估看板和题目级对错矩阵。两者默认关闭，常规评估仍保存 `results.json` 和逐题日志 `vsibench.json`。
+用 `--generate_reports true` 在评估结束后生成或更新评估看板和题目级对错矩阵。两者默认关闭，常规评估仍保存 `results.json` 和逐题日志 `colovsi_bench.json`。
 
 ```bash
 bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --limit 2 --generate_reports true
@@ -281,8 +283,10 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --limit 2 --gen
 
 ```bash
 python tools/update_eval_dashboard.py /path/to/run/results.json
-python tools/update_eval_question_matrix.py /path/to/run/vsibench.json
+python tools/update_eval_question_matrix.py /path/to/run/colovsi_bench.json
 ```
+
+历史逐题日志 `vsibench.json` 仍可用于生成题目矩阵和统计子集分数。
 
 评估记录表会保留全部历史记录，并显示 `数据版本`、`角色提示` 和 `备注` 列。Dashboard 默认展示最新评估记录对应的数据版本，图表按同一数据版本、同一模型、同一采样策略、同一输出模式和同一角色条件只取最新记录；如果需要对比不同采样数据源，可以在页面筛选器中切换数据版本或选择 `全部数据版本`。
 
@@ -474,7 +478,7 @@ python tools/update_eval_dashboard.py --update_baseline_cache_only --baseline_ex
 或者在追加某个 `results.json` 时同时指定题库：
 
 ```bash
-python tools/update_eval_dashboard.py logs/YYYYMMDD/vsibench/path/to/results.json --baseline_excel "C:\Users\a2818\Desktop\QA\总问答数据.xlsx"
+python tools/update_eval_dashboard.py logs/YYYYMMDD/colovsi_bench/path/to/results.json --baseline_excel "C:\Users\a2818\Desktop\QA\总问答数据.xlsx"
 ```
 
 ### 基线含义
