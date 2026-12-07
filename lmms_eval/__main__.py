@@ -16,15 +16,19 @@ import yaml
 warnings.simplefilter("ignore", category=DeprecationWarning)
 
 import hashlib
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Union
 
 # disable accelerate fast init, which is incompatible with open_clip library
 import accelerate
-from contextlib import contextmanager
+
+
 @contextmanager
 def null_context(*args, **kwargs):
     yield
+
+
 accelerate.init_empty_weights = null_context
 
 from accelerate import Accelerator
@@ -35,20 +39,17 @@ from lmms_eval import evaluator, utils
 from lmms_eval.api.registry import ALL_TASKS
 from lmms_eval.evaluator import request_caching_arg_to_dict
 from lmms_eval.loggers import EvaluationTracker, WandbLogger
+from lmms_eval.tasks import TaskManager
+from lmms_eval.utils import handle_non_serializable, make_table, simple_parse_args_string
 
 # from lmms_eval.logging_utils import WandbLogger
-from lmms_eval.tasks import TaskManager
-from lmms_eval.utils import (
-    handle_non_serializable,
-    make_table,
-    simple_parse_args_string,
-)
-if os.getenv('LMMS_EVAL_LAUNCHER', None) == "accelerate":
+
+if os.getenv("LMMS_EVAL_LAUNCHER", None) == "accelerate":
     print("This script was launched with accelerate")
-    IS_ACCELERATE_LAUNCHED=True    
-elif os.getenv('LMMS_EVAL_LAUNCHER', None) == "python":
+    IS_ACCELERATE_LAUNCHED = True
+elif os.getenv("LMMS_EVAL_LAUNCHER", None) == "python":
     print("This script was launched with python")
-    IS_ACCELERATE_LAUNCHED=False
+    IS_ACCELERATE_LAUNCHED = False
 else:
     raise NotImplementedError("Unknown launch method.")
 

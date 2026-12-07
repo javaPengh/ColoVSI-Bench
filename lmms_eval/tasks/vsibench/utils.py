@@ -3,6 +3,7 @@ import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from functools import partial
@@ -369,7 +370,10 @@ def _to_bool(value):
 
 
 def _llm_extractor_api_key():
-    return os.getenv("VSI_LLM_EXTRACTOR_API_KEY") or os.getenv("DASHSCOPE_API_KEY")
+    api_key = os.getenv("VSI_LLM_EXTRACTOR_API_KEY")
+    if not api_key and os.getenv("VSI_LLM_EXTRACTOR_PROVIDER", "dashscope") == "dashscope":
+        api_key = os.getenv("DASHSCOPE_API_KEY")
+    return api_key
 
 
 def _llm_extractor_enabled():
@@ -433,7 +437,7 @@ def _is_fatal_llm_extractor_http_error(status_code, error_body):
 
 def _raise_fatal_llm_extractor_error(status_code, error_body):
     detail = error_body.strip() or "<empty response body>"
-    raise RuntimeError("VSI LLM answer extractor is unavailable due to a non-retryable DashScope/Bailian API error. " f"HTTP status: {status_code}. Response body: {detail}")
+    raise RuntimeError(f"VSI LLM answer extractor returned a non-retryable API error. HTTP status: {status_code}. Response body: {detail}")
 
 
 def _call_llm_extractor(prompt):
@@ -442,9 +446,9 @@ def _call_llm_extractor(prompt):
     api_key = _llm_extractor_api_key()
     if not api_key:
         if not _LLM_EXTRACTOR_MISSING_KEY_WARNED:
-            eval_logger.warning("VSI LLM answer extractor is enabled but no API key was found. Set VSI_LLM_EXTRACTOR_API_KEY or DASHSCOPE_API_KEY.")
+            eval_logger.warning("VSI LLM answer extractor is enabled but no API key was found.")
             _LLM_EXTRACTOR_MISSING_KEY_WARNED = True
-        raise RuntimeError("VSI LLM answer extractor is enabled but no API key was found. Set VSI_LLM_EXTRACTOR_API_KEY or DASHSCOPE_API_KEY.")
+        raise RuntimeError("Set VSI_LLM_EXTRACTOR_API_KEY for the selected answer extractor provider.")
 
     base_url = os.getenv("VSI_LLM_EXTRACTOR_BASE_URL") or os.getenv("DASHSCOPE_BASE_URL") or "https://dashscope.aliyuncs.com/compatible-mode/v1"
     api_url = os.getenv("VSI_LLM_EXTRACTOR_API_URL") or f"{base_url.rstrip('/')}/chat/completions"
@@ -466,6 +470,8 @@ def _call_llm_extractor(prompt):
         "top_p": 1,
         "max_tokens": 32,
     }
+    if urllib.parse.urlsplit(api_url).hostname == "api.deepseek.com":
+        payload["thinking"] = {"type": "disabled"}
     request_data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 

@@ -60,7 +60,6 @@ README 后文提到的 `C:\Users\a2818\Desktop\QA\总问答数据.xlsx` 是用�
 | `huatuogpt_vision_34b`                | 本地模型 |
 | `qwen2_5vl_72b_api`                   | API |
 | `qwen3vl_235b_a22b_api`               | API |
-| `internvideo2_5_chat_8b`(暂不评,环境问题难解决) | 本地模型 |
 | `qwen3_5_27b`（Qwen3.5-27B）            | 本地模型 |
 | `qwen3_5_35b_a3b`（Qwen3.5-35B-A3B）    | 本地模型 |
 | `Qwen3.5-122B-A10B`(待接入)            | API |
@@ -118,6 +117,8 @@ bash evaluate_all_in_one.sh --model gemma_4_12b --num_processes 1 --cuda_visible
 | 盲测 | `--visual_input_mode none` | 不提供图片或视频，只把问题文本送给模型。 |
 | 自然输出 | `--answer_mode natural` | 允许模型自然语言解释，最后用 `Final answer: ...` 给可抽取答案。指标仍使用抽取后的受限答案计算。 |
 | 结肠镜专家角色 | `--role_prompt true` | 在原始提示词最前面加入专家角色句，文本在 `lmms_eval/tasks/vsibench/vsibench.yaml` 的 `role_prompt` 中维护；默认 `false`。 |
+| 回答后二轮解释 | `--explain_answer true` | 第一轮照常回答并评分，随后在同一条样本对话中追加 `Please explain your answer step by step.`；默认关闭。 |
+| 二轮解释长度 | `--explanation_max_new_tokens N` | 设置第二轮解释的最大新 token 数，默认 `2048`，不改变第一轮输出长度。 |
 | 评估备注 | `--run_note "文本"` | 给本次评估记录添加自由文本备注，方便记录额外变量或实验条件。 |
 | 数据版本 | `--data_version VERSION` | 标记本次评估使用的数据源或采样版本。Dashboard 和题目级矩阵会按该字段筛选，避免新旧采样数据混在一起统计。默认 `default`。 |
 | 指定 CUDA 编号 | `--cuda_visible_devices 0,1` | 指定本次评估可见的 GPU 编号，会写入 `CUDA_VISIBLE_DEVICES`。 |
@@ -205,6 +206,24 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_proces
 ```bash
 bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 1 --limit 2 --answer_mode natural
 ```
+
+### 第一轮回答后追加第二轮解释
+
+```bash
+bash evaluate_all_in_one.sh \
+  --model qwen3vl_8b \
+  --benchmark vsibench \
+  --data_version 240_sample \
+  --num_frames 32 \
+  --num_processes 1 \
+  --answer_mode restricted \
+  --explain_answer true \
+  --explanation_max_new_tokens 2048
+```
+
+`--explain_answer true` 会对每个样本执行两次生成：第一轮保持原问题和输出约束，其答案仍是唯一评分依据；第二轮保留第一轮对话与相同视觉输入，追加固定追问 `Please explain your answer step by step.`。`--explanation_max_new_tokens` 只控制第二轮解释长度，必须为正整数；开关关闭时不会执行第二轮。
+
+启动脚本目前支持 Qwen3-VL（2B/8B/32B）、Qwen2.5-VL（7B/32B）和 InternVL3.5（2B/8B/14B/38B）的二轮解释。第二轮内容保存在样本日志的 `answer_explanations` 字段，并进入题目级对错矩阵；解释中的改口不会覆盖第一轮答案或改变分数。由于每题增加一次完整生成，运行时间和 token 用量会明显增加。完整的数据结构和研究注意事项见 [`ANSWER_EXPLANATION.md`](ANSWER_EXPLANATION.md)。
 
 ### 添加评估备注
 
@@ -328,7 +347,7 @@ relative_error <= 1 - threshold
 
 自然输出模式和直接输出模式最终都使用 `restricted_prediction` 计分。大模型兜底只负责从原始回答中提取模型已经明确给出的答案，不负责重新解题；提取失败的样本仍按 0 分处理。
 
-## 自然输出和题目级对错矩阵
+## 自然输出、二轮解释和题目级对错矩阵
 
 默认 `--answer_mode restricted` 会保持原来的受限回答方式：选择题只输出选项，数值题只输出数字。
 
@@ -339,47 +358,53 @@ Final answer: A
 Final answer: 12.3
 ```
 
-评估时会保存两份答案，restricted 和 natural 模式的列含义不同：
+第一轮自然输出的评分字段含义如下：
 
 | 字段 | 含义 |
 | --- | --- |
-| `natural_prediction` | natural 模式保存模型原始完整输出；restricted 模式为空。 |
+| `natural_prediction` | 在任务评分记录中，natural 模式保存模型第一轮原始完整输出；restricted 模式为空。 |
 | `restricted_prediction` | natural 模式保存抽取出的选项字母或数字；restricted 模式保存模型直接回答。 |
 | `prediction` | 兼容旧流程，仍然等于 `restricted_prediction`。 |
 
 现有 aggregate 指标只使用 `restricted_prediction` 计算，不直接使用自然输出计算指标。
 
-当规则抽取无法从 COT 输出中解析出答案时，可以启用大模型兜底抽取。该逻辑只在 `restricted_prediction` 为空时触发，默认读取百炼/DashScope 兼容接口；提示词会明确要求只从模型原始输出中抽取显式答案，不能重新解题或猜测。如果原始输出没有明确给出答案，兜底模型必须返回 `EXTRACTION_FAILED`，该样本仍按提取失败处理。
+如果同时启用 `--explain_answer true`，第二轮解释单独保存在样本日志的 `answer_explanations` 中，不参与评分。题目级对错矩阵为了统一展示，将第一轮和第二轮拆成以下字段：
 
-如果百炼接口返回欠费、无权限、API key 无效、模型不存在等不可恢复错误，评估会直接报错中断，并显示接口返回的原始错误体；只有网络抖动或临时服务异常会按重试逻辑处理。
-
-常用环境变量：
-
-| 环境变量 | 作用 |
+| 矩阵字段 | 含义 |
 | --- | --- |
-| `VSI_LLM_EXTRACTOR_ENABLED` | 是否启用大模型兜底抽取。未设置时，如果存在 `VSI_LLM_EXTRACTOR_API_KEY` 或 `DASHSCOPE_API_KEY` 会自动启用。 |
-| `VSI_LLM_EXTRACTOR_API_KEY` | 兜底抽取专用 API key；未设置时回退使用 `DASHSCOPE_API_KEY`。 |
-| `VSI_LLM_EXTRACTOR_MODEL` | 兜底抽取模型，默认 `qwen-plus`。 |
-| `VSI_LLM_EXTRACTOR_BASE_URL` | OpenAI-compatible base url，默认 `https://dashscope.aliyuncs.com/compatible-mode/v1`。 |
-| `VSI_LLM_EXTRACTOR_API_URL` | 完整 chat completions URL；设置后优先于 base url。 |
+| `first_turn_prediction` | 第一轮原始输出，无论第一轮使用 restricted 还是 natural 模式。 |
+| `restricted_prediction` | 从第一轮得到的评分用答案。 |
+| `natural_prediction` | 第一条第二轮解释；没有开启二轮解释时为空。 |
+| `answer_explanations` | 全部第二轮解释记录，包含被解释的第一轮答案、追问和生成参数。 |
 
-该功能通过环境变量控制，不需要修改评估命令本身。开启方式：
+### 配置兜底答案抽取
+
+受限输出和自然输出都会先用本地规则抽取答案。规则抽取失败后，兜底接口从第一轮模型原文中提取明确给出的选项或数字。接口返回 `EXTRACTION_FAILED` 时，该题计 0 分。接口返回无权限、密钥无效、模型不存在等不可恢复错误时，评估会中断并报告服务端错误。
+
+在 Linux 启动脚本中，`--extractor_provider` 选择供应商，`--extractor_model` 填写该供应商的 API 模型 ID。`--model` 仍指定被评估的模型。以下示例使用已设置的 DeepSeek API 密钥。
 
 ```bash
-VSI_LLM_EXTRACTOR_ENABLED=true \
-VSI_LLM_EXTRACTOR_API_KEY=你的百炼APIKey \
-VSI_LLM_EXTRACTOR_MODEL=qwen-plus \
-bash evaluate_all_in_one.sh --model qwen3vl_8b --answer_mode natural --limit 20
+VSI_LLM_EXTRACTOR_API_KEY="$DEEPSEEK_API_KEY" \
+bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 \
+  --answer_mode natural --limit 20 \
+  --extractor_provider deepseek --extractor_model deepseek-flash
 ```
 
-如果已经在环境里配置了 `DASHSCOPE_API_KEY` 或 `VSI_LLM_EXTRACTOR_API_KEY`，且没有显式设置 `VSI_LLM_EXTRACTOR_ENABLED=false`，兜底抽取会自动启用。若有 API key 但本次评估不希望启用，使用：
+| `--extractor_provider` | 默认抽取模型 ID |
+| --- | --- |
+| `siliconflow`（默认） | `Qwen/Qwen3.5-27B` |
+| `deepseek` | `deepseek-flash` |
+| `dashscope` | `qwen-plus` |
+| `custom` | 通过 `--extractor_model` 或 `VSI_LLM_EXTRACTOR_MODEL` 指定 |
+
+供应商和模型也可用 `VSI_LLM_EXTRACTOR_PROVIDER` 和 `VSI_LLM_EXTRACTOR_MODEL` 设置，命令行参数优先。用 `VSI_LLM_EXTRACTOR_BASE_URL` 覆盖供应商默认地址，例如百炼工作空间专属地址。`VSI_LLM_EXTRACTOR_API_URL` 可指定完整的 Chat Completions 地址，优先于 `VSI_LLM_EXTRACTOR_BASE_URL`。使用 `custom` 时须设置其中一个地址。密钥通过 `VSI_LLM_EXTRACTOR_API_KEY` 提供，百炼也可使用 `DASHSCOPE_API_KEY`。
+
+启动脚本默认启用兜底抽取。纯本地评估可关闭兜底：
 
 ```bash
 VSI_LLM_EXTRACTOR_ENABLED=false \
 bash evaluate_all_in_one.sh --model qwen3vl_8b --answer_mode natural --limit 20
 ```
-
-兜底抽取只在规则抽取失败时调用，不会对每道题都请求百炼接口。
 
 评估结束写出 `vsibench.json` 样本日志后，会自动生成：
 

@@ -2,15 +2,6 @@
 
 set -e
 
-#export VSI_DEBUG_PROMPT_DIR=docs/medmo_8b_next_prompt_debug
-export VSI_LLM_EXTRACTOR_ENABLED=true
-export VSI_LLM_EXTRACTOR_BASE_URL="https://api.siliconflow.cn/v1"
-export VSI_LLM_EXTRACTOR_MODEL="Qwen/Qwen3.5-27B"
-if [ -z "${VSI_LLM_EXTRACTOR_API_KEY:-}" ]; then
-    echo "Error: VSI_LLM_EXTRACTOR_API_KEY 未设置"
-    exit 1
-fi
-
 export NCCL_P2P_DISABLE=1
 export NCCL_IB_DISABLE=1
 
@@ -42,6 +33,8 @@ natural_max_new_tokens="${VSI_NATURAL_MAX_NEW_TOKENS:-2048}"
 natural_gen_kwargs=""
 run_note=""
 data_version="${VSI_DATA_VERSION:-default}"
+extractor_provider="${VSI_LLM_EXTRACTOR_PROVIDER:-siliconflow}"
+extractor_model="${VSI_LLM_EXTRACTOR_MODEL:-}"
 
 available_models="gemini_3_1_pro,gemini_3_1_flash_lite,gpt5_4,llava_one_vision_1_5_4b,llava_one_vision_1_5_8b,llava_next_video_7b_qwen2,internvl3_5_2b,internvl3_5_8b,internvl3_5_14b,internvl3_5_38b,internvl3_5_30b_a3b,qwen2_5vl_7b,qwen2_5vl_32b,qwen3vl_2b,qwen3vl_8b,qwen3vl_32b,qwen3_5_27b,qwen3_5_35b_a3b,medmo_8b_next,lingshu_7b,lingshu_32b,medgemma_4b,medgemma_27b,gemma_3_4b,gemma_3_27b,gemma_4_12b,gemma_4_26b_a4b,gemma_4_31b,huatuogpt_vision_34b,colongpt,qwen2_5vl_72b_api,qwen3vl_235b_a22b_api,internvideo2_5_chat_8b"
 IFS=',' read -r -a models <<<"$available_models"
@@ -113,6 +106,18 @@ while [[ $# -gt 0 ]]; do
         answer_mode="$2"
         shift 2
         ;;
+    --extractor_provider|--extractor_model)
+        if [[ -z "${2:-}" || "$2" == --* ]]; then
+            echo "Error: $1 requires a value" >&2
+            exit 1
+        fi
+        if [ "$1" = "--extractor_provider" ]; then
+            extractor_provider="$2"
+        else
+            extractor_model="$2"
+        fi
+        shift 2
+        ;;
     --role_prompt)
         role_prompt="$2"
         shift 2
@@ -148,6 +153,49 @@ while [[ $# -gt 0 ]]; do
         ;;
     esac
 done
+
+extractor_provider="${extractor_provider,,}"
+case "$extractor_provider" in
+siliconflow)
+    default_extractor_base_url="https://api.siliconflow.cn/v1"
+    default_extractor_model="Qwen/Qwen3.5-27B"
+    ;;
+deepseek)
+    default_extractor_base_url="https://api.deepseek.com"
+    default_extractor_model="deepseek-flash"
+    ;;
+dashscope)
+    default_extractor_base_url="${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}"
+    default_extractor_model="qwen-plus"
+    ;;
+custom)
+    default_extractor_base_url=""
+    default_extractor_model=""
+    ;;
+*)
+    echo "Unsupported --extractor_provider: $extractor_provider (expected: siliconflow, deepseek, dashscope or custom)" >&2
+    exit 1
+    ;;
+esac
+
+export VSI_LLM_EXTRACTOR_ENABLED="${VSI_LLM_EXTRACTOR_ENABLED:-true}"
+export VSI_LLM_EXTRACTOR_PROVIDER="$extractor_provider"
+export VSI_LLM_EXTRACTOR_BASE_URL="${VSI_LLM_EXTRACTOR_BASE_URL:-$default_extractor_base_url}"
+export VSI_LLM_EXTRACTOR_MODEL="${extractor_model:-$default_extractor_model}"
+
+case "${VSI_LLM_EXTRACTOR_ENABLED,,}" in
+true|1|yes|y|on)
+    if [[ -z "$VSI_LLM_EXTRACTOR_MODEL" || ( -z "$VSI_LLM_EXTRACTOR_BASE_URL" && -z "${VSI_LLM_EXTRACTOR_API_URL:-}" ) ]]; then
+        echo "Error: custom extractor requires --extractor_model and VSI_LLM_EXTRACTOR_BASE_URL or VSI_LLM_EXTRACTOR_API_URL" >&2
+        exit 1
+    fi
+    if [[ -z "${VSI_LLM_EXTRACTOR_API_KEY:-}" && ( "$extractor_provider" != "dashscope" || -z "${DASHSCOPE_API_KEY:-}" ) ]]; then
+        echo "Error: VSI_LLM_EXTRACTOR_API_KEY 未设置（供应商：$extractor_provider）" >&2
+        exit 1
+    fi
+    printf 'Answer extractor: %s / %s\n' "$VSI_LLM_EXTRACTOR_PROVIDER" "$VSI_LLM_EXTRACTOR_MODEL"
+    ;;
+esac
 
 case "$visual_input_mode" in
 "visual"|"none")
