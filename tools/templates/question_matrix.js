@@ -6,7 +6,9 @@ const isChoice = row => choiceTypes.has(String(row.answer_type || "").toLowerCas
 const isNumeric = row => numberTypes.has(String(row.answer_type || "").toLowerCase());
 const formatCount = value => Number(value).toLocaleString("zh-CN");
 const modeText = row => row.answer_mode === "natural" ? "首轮自然回答" : "直接回答";
-const runKey = row => row.sample_path || JSON.stringify([row.timestamp, row.model, row.sampling_strategy, row.answer_mode, row.note]);
+const roleEnabled = row => String(row.role_prompt ?? false).toLowerCase() === "true";
+const roleText = row => roleEnabled(row) ? "专家角色" : "无角色";
+const runKey = row => row.sample_path || JSON.stringify([row.timestamp, row.model, row.sampling_strategy, row.answer_mode, roleEnabled(row), row.note]);
 const questionKey = row => JSON.stringify([row.data_version, String(row.doc_id), row.question, row.options, row.ground_truth]);
 
 function escapeHtml(value) {
@@ -53,6 +55,7 @@ function rowTime(row) {
 }
 
 function matchesFilters(row, filters, searchText = null) {
+  if (filters.role && String(roleEnabled(row)) !== filters.role) return false;
   for (const [field, value] of [["data_version", filters.version], ["model", filters.model], ["sampling_strategy", filters.sampling], ["question_type", filters.type], ["answer_mode", filters.mode]]) {
     if (value && row[field] !== value) return false;
   }
@@ -116,11 +119,11 @@ function csvCell(value) {
 function exportCsv(rows) {
   const columns = [
     ["题号", "doc_id"], ["数据版本", "data_version"], ["模型", "model"], ["采样策略", "sampling_strategy"], ["时间", "timestamp"],
-    ["首轮模式", "answer_mode"], ["题型", "question_type"], ["问题", "question"], ["选项", "options"], ["首次原始输出", "first_turn_prediction"],
+    ["角色提示", "role_prompt"], ["首轮模式", "answer_mode"], ["题型", "question_type"], ["问题", "question"], ["选项", "options"], ["首次原始输出", "first_turn_prediction"],
     ["评分用答案", "restricted_prediction"], ["标准答案", "ground_truth"], ["首轮评分(0-100)", "score"], ["第二轮解释", "natural_prediction"],
     ["解释状态", "explanation_status"], ["所有第二轮记录", "answer_explanations"], ["备注", "note"], ["源日志", "sample_path"]
   ];
-  return "\uFEFF" + [columns.map(([label]) => csvCell(label)).join(","), ...rows.map(row => columns.map(([, key]) => csvCell(key === "answer_explanations" ? JSON.stringify(row[key] || []) : row[key])).join(","))].join("\r\n");
+  return "\uFEFF" + [columns.map(([label]) => csvCell(label)).join(","), ...rows.map(row => columns.map(([, key]) => csvCell(key === "answer_explanations" ? JSON.stringify(row[key] || []) : key === "role_prompt" ? roleEnabled(row) : row[key])).join(","))].join("\r\n");
 }
 
 function initQuestionMatrix() {
@@ -130,7 +133,7 @@ function initQuestionMatrix() {
   allRows.forEach((row, index) => { row._index = index; });
   let filteredRows = [], matrix = null, page = 1, view = "list", selectedIndex = null, timer;
   const searchCache = new Map();
-  const filterIds = ["version-filter", "model-filter", "type-filter", "status-filter", "explanation-filter", "sampling-filter", "mode-filter", "time-start", "time-end"];
+  const filterIds = ["version-filter", "model-filter", "type-filter", "status-filter", "explanation-filter", "sampling-filter", "mode-filter", "role-filter", "time-start", "time-end"];
   const h = escapeHtml;
   const text = (id, value) => { $(id).textContent = value; };
   const pill = row => { const [label, color] = resultLabel(row); return `<span class="pill ${color}">${h(label)}</span>`; };
@@ -160,7 +163,7 @@ function initQuestionMatrix() {
   }
 
   function applyFilters() {
-    const filters = {version: $("version-filter").value, model: $("model-filter").value, type: $("type-filter").value, sampling: $("sampling-filter").value, mode: $("mode-filter").value, status: $("status-filter").value, explanation: $("explanation-filter").value, start: parseTimestamp($("time-start").value), end: parseTimestamp($("time-end").value), keyword: $("search").value.trim().toLowerCase()};
+    const filters = {version: $("version-filter").value, model: $("model-filter").value, type: $("type-filter").value, sampling: $("sampling-filter").value, mode: $("mode-filter").value, role: $("role-filter").value, status: $("status-filter").value, explanation: $("explanation-filter").value, start: parseTimestamp($("time-start").value), end: parseTimestamp($("time-end").value), keyword: $("search").value.trim().toLowerCase()};
     filteredRows = allRows.filter(row => matchesFilters(row, filters, searchable)).sort((a, b) => compareRows(a, b, $("sort").value));
     matrix = null; page = 1; renderStats(); renderPage();
   }
@@ -172,7 +175,7 @@ function initQuestionMatrix() {
   function renderListRow(row) {
     const state = explanationState(row);
     const explain = state === "available" ? `<button type="button" class="explanation-link" data-row="${row._index}">阅读第二轮解释 ↗</button><div class="clamp explanation-preview">${h(firstExplanation(row).slice(0, 180))}</div>` : `<span class="pill neutral">${state === "empty" ? "返回空解释" : "未生成"}</span>`;
-    return `<tr><td class="question-col">${questionCell(row)}</td><td class="run-col"><div class="model-name">${h(row.model)}</div><div class="secondary">${h(row.sampling_strategy)} · ${h(modeText(row))}</div><div class="secondary">${h(row.timestamp)}</div></td><td class="answer-col"><div class="answer-text clamp">${h(answer(row.restricted_prediction))}</div></td><td class="answer-col"><div class="answer-text clamp">${h(answer(row.ground_truth))}</div></td><td class="result-col">${pill(row)}<div class="score-line">${isChoice(row) ? "选择题" : isNumeric(row) ? "数值题 · MRA" : "未知类型"}</div></td><td class="explanation-col">${explain}</td><td><button type="button" class="open-button" data-row="${row._index}" aria-label="查看题目 ${h(row.doc_id)} 的详情">↗</button></td></tr>`;
+    return `<tr><td class="question-col">${questionCell(row)}</td><td class="run-col"><div class="model-name">${h(row.model)}</div><div class="secondary">${h(row.sampling_strategy)} · ${h(modeText(row))} · ${h(roleText(row))}</div><div class="secondary">${h(row.timestamp)}</div></td><td class="answer-col"><div class="answer-text clamp">${h(answer(row.restricted_prediction))}</div></td><td class="answer-col"><div class="answer-text clamp">${h(answer(row.ground_truth))}</div></td><td class="result-col">${pill(row)}<div class="score-line">${isChoice(row) ? "选择题" : isNumeric(row) ? "数值题 · MRA" : "未知类型"}</div></td><td class="explanation-col">${explain}</td><td><button type="button" class="open-button" data-row="${row._index}" aria-label="查看题目 ${h(row.doc_id)} 的详情">↗</button></td></tr>`;
   }
 
   function renderMatrixRow(group, runs) {
@@ -196,7 +199,7 @@ function initQuestionMatrix() {
       $("results-body").innerHTML = items.slice(start, start + size).map(renderListRow).join("");
       text("view-note", "点击题目或右侧箭头查看原始输出、完整解释、选项和运行信息。统计按记录计算，包含重复评估运行。");
     } else {
-      $("results-head").innerHTML = `<tr><th>题目 / 数据版本</th>${matrix.runs.map(([key, row], index) => `<th title="${h(key)}"><div class="model-name">${h(row.model)}</div><div class="secondary">${h(row.sampling_strategy)} · ${h(modeText(row))}</div><div class="secondary">${h(row.timestamp)} · 运行 ${index + 1}</div></th>`).join("")}</tr>`;
+      $("results-head").innerHTML = `<tr><th>题目 / 数据版本</th>${matrix.runs.map(([key, row], index) => `<th title="${h(key)}"><div class="model-name">${h(row.model)}</div><div class="secondary">${h(row.sampling_strategy)} · ${h(modeText(row))} · ${h(roleText(row))}</div><div class="secondary">${h(row.timestamp)} · 运行 ${index + 1}</div></th>`).join("")}</tr>`;
       $("results-body").innerHTML = items.slice(start, start + size).map(group => renderMatrixRow(group, matrix.runs)).join("");
       text("view-note", "每列对应一次运行；相同版本、题号、题目、选项及标准答案才对齐。横向滚动查看各模型，点击色块查看详情。“—”表示没有匹配记录，不代表答错。");
     }
@@ -220,7 +223,7 @@ function initQuestionMatrix() {
     text("detail-title", `题目 #${row.doc_id}`);
     const records = row.answer_explanations || [];
     const pos = filteredRows.indexOf(row);
-    $("detail-content").innerHTML = `<div class="detail-meta">${pill(row)}<span class="pill info">${h(row.model)}</span><span class="pill neutral">${h(row.data_version)}</span></div>
+    $("detail-content").innerHTML = `<div class="detail-meta">${pill(row)}<span class="pill info">${h(row.model)}</span><span class="pill neutral">${h(row.data_version)}</span><span class="pill info">${h(roleText(row))}</span></div>
       <section class="detail-section"><h3>题目 · ${h(row.question_type)}</h3><div class="prose question-detail">${h(answer(row.question))}</div>${row.options ? `<div class="prose option-box">${h(row.options)}</div>` : ""}</section>
       <section class="detail-section answer-pair"><div class="answer-card"><h3>首次答案 · 评分用</h3><div class="prose">${h(answer(row.restricted_prediction))}</div></div><div class="answer-card truth"><h3>标准答案</h3><div class="prose">${h(answer(row.ground_truth))}</div></div></section>
       <section class="detail-section"><details><summary>查看第一轮原始输出 · ${h(modeText(row))}</summary><div class="prose answer-card">${h(answer(row.first_turn_prediction))}</div></details></section>
@@ -269,5 +272,5 @@ function initQuestionMatrix() {
   applyFilters();
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = {escapeHtml, scoreValue, resultKind, resultLabel, explanationState, rowTime, matchesFilters, statistics, groupMatrix, compareRows, exportCsv};
+if (typeof module !== "undefined" && module.exports) module.exports = {roleEnabled, roleText, escapeHtml, scoreValue, resultKind, resultLabel, explanationState, rowTime, matchesFilters, statistics, groupMatrix, compareRows, exportCsv};
 if (typeof document !== "undefined") initQuestionMatrix();

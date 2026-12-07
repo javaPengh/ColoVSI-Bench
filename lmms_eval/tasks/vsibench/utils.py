@@ -176,6 +176,11 @@ def vsibench_doc_to_visual(doc):
 def vsibench_doc_to_text(doc, lmms_eval_specific_kwargs=None):
     lmms_eval_specific_kwargs = lmms_eval_specific_kwargs or {}
     question = doc["question"]
+    role_prompt = ""
+    if _to_bool(os.getenv("VSI_ROLE_PROMPT", "false")):
+        role_prompt = lmms_eval_specific_kwargs.get("role_prompt", "").strip()
+        if not role_prompt:
+            raise ValueError("role_prompt is enabled but no role_prompt text is configured in vsibench.yaml.")
 
     if _is_blind_visual_input_mode():
         pre_prompt = ""
@@ -189,14 +194,14 @@ def vsibench_doc_to_text(doc, lmms_eval_specific_kwargs=None):
             post_prompt = lmms_eval_specific_kwargs.get("na_natural_post_prompt", "") or "You may explain your reasoning briefly. End your response with a separate line in the exact format: Final answer: <number>"
         else:
             post_prompt = lmms_eval_specific_kwargs.get("na_post_prompt", "") or "Please answer the question using a single word or phrase."
-        return "\n".join([part for part in [pre_prompt, question, post_prompt] if part])
+        return "\n".join([part for part in [role_prompt, pre_prompt, question, post_prompt] if part])
     elif answer_type == ANSWER_TYPE_MULTIPLE_CHOICE:
         options = "Options:\n" + "\n".join(doc["options"])
         if _is_natural_answer_mode():
             post_prompt = lmms_eval_specific_kwargs.get("mca_natural_post_prompt", "") or "You may explain your reasoning briefly. End your response with a separate line in the exact format: Final answer: <option letter>"
         else:
             post_prompt = lmms_eval_specific_kwargs.get("mca_post_prompt", "") or "Answer with the option's letter from the given choices directly."
-        return "\n".join([part for part in [pre_prompt, question, options, post_prompt] if part])
+        return "\n".join([part for part in [role_prompt, pre_prompt, question, options, post_prompt] if part])
     else:
         raise ValueError(f"Unknown answer type: {answer_type}")
 
@@ -543,6 +548,7 @@ def _llm_extract_prediction(raw_prediction, doc, answer_type):
 def vsibench_process_results(doc, results):
     raw_prediction = results[0] if results else ""
     natural_answer_mode = _is_natural_answer_mode()
+    doc["role_prompt"] = _to_bool(os.getenv("VSI_ROLE_PROMPT", "false"))
     doc["question_type"] = str(doc["question_type"]).strip()
     doc["media_type"] = _doc_media_type(doc)
     doc["answer_type"] = _doc_answer_type(doc)

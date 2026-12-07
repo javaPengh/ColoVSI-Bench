@@ -79,6 +79,13 @@ def _int_or_none_list_arg_type(min_len: int, max_len: int, defaults: str, value:
     return items
 
 
+def _bool_arg_type(value):
+    normalized = str(value).strip().lower()
+    if normalized not in {"true", "false"}:
+        raise argparse.ArgumentTypeError("Expected true or false")
+    return normalized == "true"
+
+
 def check_argument_types(parser: argparse.ArgumentParser):
     """
     Check to make sure all CLI args are typed, raises error if not
@@ -261,6 +268,12 @@ def parse_eval_args() -> argparse.Namespace:
         help="Dataset/evaluation data version for separating dashboard statistics across sampled datasets.",
     )
     parser.add_argument(
+        "--role_prompt",
+        type=_bool_arg_type,
+        default=False,
+        help="Enable the role_prompt text maintained in the task YAML (true or false; default: false).",
+    )
+    parser.add_argument(
         "--hf_hub_log_args",
         type=str,
         default="",
@@ -394,6 +407,8 @@ def cli_evaluate(args: Union[argparse.Namespace, None] = None) -> None:
 
 
 def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
+    args.role_prompt = _bool_arg_type(getattr(args, "role_prompt", False))
+    os.environ["VSI_ROLE_PROMPT"] = str(args.role_prompt).lower()
     selected_task_list = args.tasks.split(",") if args.tasks else None
 
     if args.include_path is not None:
@@ -508,7 +523,8 @@ def cli_evaluate_single(args: Union[argparse.Namespace, None] = None) -> None:
         hash_input = f"{args.model_args}".encode("utf-8")
         hash_output = hashlib.sha256(hash_input).hexdigest()[:6]
         path = Path(args.output_path)
-        path = path.expanduser().resolve().joinpath(f"{datetime_str}_{args.log_samples_suffix}_{args.model}_model_args_{hash_output}")
+        role_suffix = "_role_prompt_true" if args.role_prompt else ""
+        path = path.expanduser().resolve().joinpath(f"{datetime_str}_{args.log_samples_suffix}{role_suffix}_{args.model}_model_args_{hash_output}")
         args.output_path = path
 
     elif args.log_samples and not args.output_path:

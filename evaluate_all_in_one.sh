@@ -4,9 +4,6 @@ set -e
 
 #export VSI_DEBUG_PROMPT_DIR=docs/medmo_8b_next_prompt_debug
 export VSI_LLM_EXTRACTOR_ENABLED=true
-#export DASHSCOPE_API_KEY="sk-ws-H.EDYYMEH.mwMo.MEUCIDqscgByDOgARQKpRgGKn8uFf0j9wO2Hyb1pT35GOBv_AiEA0e9ArAhK9M73mZHwfcsLi8PFh2In_n4xFrHMtFc9blc"
-#export VSI_LLM_EXTRACTOR_BASE_URL="https://ws-t89vr72sskvzw278.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
-#export VSI_LLM_EXTRACTOR_MODEL="qwen3.7-plus"
 export VSI_LLM_EXTRACTOR_BASE_URL="https://api.siliconflow.cn/v1"
 export VSI_LLM_EXTRACTOR_MODEL="Qwen/Qwen3.5-27B"
 if [ -z "${VSI_LLM_EXTRACTOR_API_KEY:-}" ]; then
@@ -36,6 +33,7 @@ visual_input_mode="visual"
 save_sample_frames="false"
 cuda_visible_devices="${CUDA_VISIBLE_DEVICES:-0}"
 answer_mode="restricted"
+role_prompt="false"
 explain_answer="false"
 explanation_max_new_tokens=2048
 gen_kwargs=""
@@ -115,6 +113,10 @@ while [[ $# -gt 0 ]]; do
         answer_mode="$2"
         shift 2
         ;;
+    --role_prompt)
+        role_prompt="$2"
+        shift 2
+        ;;
     --explain_answer)
         explain_answer="$2"
         shift 2
@@ -183,6 +185,11 @@ if [ "$answer_mode" = "natural" ] && [ "$use_gen_kwargs" = false ] && ! [[ "$nat
     exit 1
 fi
 
+case "${role_prompt,,}" in
+"true"|"false") role_prompt="${role_prompt,,}" ;;
+*) echo "Unsupported --role_prompt: $role_prompt (expected: true or false)"; exit 1 ;;
+esac
+
 natural_gen_kwargs="max_new_tokens=$natural_max_new_tokens,temperature=0,top_p=1.0,num_beams=1,do_sample=false"
 
 case "${explain_answer,,}" in
@@ -197,6 +204,7 @@ fi
 
 export VSI_VISUAL_INPUT_MODE="$visual_input_mode"
 export VSI_ANSWER_MODE="$answer_mode"
+export VSI_ROLE_PROMPT="$role_prompt"
 export VSI_NATURAL_MAX_NEW_TOKENS="$natural_max_new_tokens"
 export VSI_RUN_NOTE="$run_note"
 export VSI_DATA_VERSION="$data_version"
@@ -526,6 +534,8 @@ for model in "${models[@]}"; do
         --log_samples_suffix $model \
         --output_path $output_path/$benchmark \
         --timezone $timezone"
+
+    evaluate_script="$evaluate_script --role_prompt $role_prompt"
 
     if [ "$use_wandb_args" = true ]; then
         evaluate_script="$evaluate_script \

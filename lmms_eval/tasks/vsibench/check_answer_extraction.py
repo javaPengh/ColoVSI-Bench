@@ -1,6 +1,7 @@
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import types
 
@@ -157,7 +158,7 @@ if __name__ == "__main__":
     import urllib.request
     import urllib.error
 
-    api_key = "sk-68a39855d0ec4d8ea23999d4d5ccd306"
+    api_key = os.getenv("DASHSCOPE_API_KEY")
     if not api_key:
         raise SystemExit("DASHSCOPE_API_KEY is not set")
 

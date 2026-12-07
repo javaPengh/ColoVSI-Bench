@@ -286,6 +286,7 @@ def simple_evaluate(
                 "run_note": getattr(cli_args, "run_note", "") if cli_args is not None else "",
                 "data_version": getattr(cli_args, "data_version", "default") if cli_args is not None else "default",
                 "answer_mode": os.getenv("VSI_ANSWER_MODE", "restricted"),
+                "role_prompt": str(os.getenv("VSI_ROLE_PROMPT", "false")).strip().lower() == "true",
             }
         )
         if hasattr(lm, "get_token_usage_summary"):

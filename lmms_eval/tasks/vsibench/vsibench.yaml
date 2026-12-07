@@ -25,15 +25,18 @@ metric_list:
     higher_is_better: true
 lmms_eval_specific_kwargs:
   default:
+    role_prompt: &colonoscopy_role "You are an expert in colonoscopy."
     pre_prompt: ""
     mca_post_prompt: "Answer with the option's letter from the given choices directly."
 #    na_post_prompt: "Please answer the question using a single word or phrase."
     na_post_prompt: "Do not response anything other than a single number!"
   gemini_api:
+    role_prompt: *colonoscopy_role
     pre_prompt: ""
     mca_post_prompt: "Answer with the option's letter from the given choices directly."
     na_post_prompt: "Do not response anything other than a single number!"
   gpt4v:
+    role_prompt: *colonoscopy_role
     pre_prompt: ""
     mca_post_prompt: "Answer with the option's letter from the given choices directly."
     na_post_prompt: "Do not response anything other than a single number!"

@@ -118,6 +118,11 @@ def build_question_rows(sample_data, sample_path):
                 "natural_prediction": natural_prediction if natural_prediction is not None else "",
                 "first_turn_prediction": first_turn_prediction,
                 "answer_mode": _answer_mode(args, sample_path_text),
+                "role_prompt": str(args.get("role_prompt", source_doc.get("role_prompt", False))).strip().lower() == "true",
+                "media_type": source_doc.get("media_type") or ("image" if Path(str(source_doc.get("media_path", ""))).suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp", ".webp"} else "video"),
+                "media_path": source_doc.get("media_path") or (f"{source_doc.get('dataset', '')}/{source_doc['scene_name']}.mp4" if source_doc.get("scene_name") else ""),
+                "llm_extraction_used": bool(score_doc.get("llm_extraction_used", False)),
+                "llm_extraction_status": score_doc.get("llm_extraction_status", ""),
                 "answer_explanations": explanations,
                 "explanation_source": "second_turn" if explanations else "",
                 "explanation_status": _explanation_status(explanations),
@@ -180,6 +185,7 @@ def _normalize_row(row):
     row["schema_version"] = SCHEMA_VERSION
     row.setdefault("data_version", "default")
     row.setdefault("answer_mode", _answer_mode({}, row.get("sample_path", "")))
+    row["role_prompt"] = str(row.get("role_prompt", False)).strip().lower() == "true"
     return row
 
 

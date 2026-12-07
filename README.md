@@ -117,6 +117,7 @@ bash evaluate_all_in_one.sh --model gemma_4_12b --num_processes 1 --cuda_visible
 | 平台控制 fps 采样 | `--video_input_mode file --video_sample_fps F` | 仅 Qwen API 模型支持，上传本地视频文件，由 DashScope 按 fps 抽帧。 |
 | 盲测 | `--visual_input_mode none` | 不提供图片或视频，只把问题文本送给模型。 |
 | 自然输出 | `--answer_mode natural` | 允许模型自然语言解释，最后用 `Final answer: ...` 给可抽取答案。指标仍使用抽取后的受限答案计算。 |
+| 结肠镜专家角色 | `--role_prompt true` | 在原始提示词最前面加入专家角色句，文本在 `lmms_eval/tasks/vsibench/vsibench.yaml` 的 `role_prompt` 中维护；默认 `false`。 |
 | 评估备注 | `--run_note "文本"` | 给本次评估记录添加自由文本备注，方便记录额外变量或实验条件。 |
 | 数据版本 | `--data_version VERSION` | 标记本次评估使用的数据源或采样版本。Dashboard 和题目级矩阵会按该字段筛选，避免新旧采样数据混在一起统计。默认 `default`。 |
 | 指定 CUDA 编号 | `--cuda_visible_devices 0,1` | 指定本次评估可见的 GPU 编号，会写入 `CUDA_VISIBLE_DEVICES`。 |
@@ -211,6 +212,33 @@ bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_proces
 bash evaluate_all_in_one.sh --model qwen3vl_8b --benchmark vsibench --num_processes 2 --num_frames 16 --run_note "prompt=v2 temperature=0 data=sampleA"
 ```
 
+### 结肠镜专家角色消融
+
+角色句与回答格式提示词统一在 `lmms_eval/tasks/vsibench/vsibench.yaml` 中维护，目前为 `role_prompt: "You are an expert in colonoscopy."`。`--role_prompt true` 启用，省略参数或传 `--role_prompt false` 均不启用。启用后只在原始输入文本前增加这一句，媒体说明、问题、选项和回答格式要求保持一致；图片、视频、盲测以及受限/自然输出均支持。
+
+```bash
+# 无角色组
+bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --num_frames 16 --answer_mode restricted --explain_answer false --data_version 240_sample_v3 --output_path logs/role_ablation/no_role
+
+# 专家角色组：其余参数与无角色组相同
+bash evaluate_all_in_one.sh --model qwen3vl_8b --num_processes 1 --num_frames 16 --answer_mode restricted --explain_answer false --data_version 240_sample_v3 --output_path logs/role_ablation/expert --role_prompt true
+```
+
+两组使用同一个实际数据集；上面的数据版本标签按实际情况填写。原有答案抽取逻辑照常运行。`results.json` 的 `config.role_prompt`、逐题日志的 `args.role_prompt` 和评分记录的 `role_prompt` 均保存 JSON 布尔值 `true`/`false`，不添加 `role_prompt_version`。启用角色的运行目录自动附加 `_role_prompt_true`，避免同一分钟运行两组时写入相同目录。
+
+Dashboard 和题目矩阵支持角色条件筛选；Dashboard 按角色条件分别保留最新图表记录，题目矩阵的运行列、详情和 CSV 都显示角色条件。历史记录缺少该字段时按 `false` 处理。
+
+运行两组后，用明确的逐题日志路径进行配对比较：
+
+```bash
+python tools/compare_role_ablation.py \
+  --baseline logs/role_ablation/no_role/vsibench/<无角色运行目录>/vsibench.json \
+  --expert logs/role_ablation/expert/vsibench/<专家运行目录>/vsibench.json \
+  --output_prefix docs/role_ablation/qwen3vl_8b
+```
+
+上述路径占位符需替换为实际目录。脚本校验模型、模型参数、数据版本、输出模式、生成参数、随机种子等记录，以及两组题号、题目、选项、标准答案和媒体是否一致；不匹配或存在重复题号会报错。输出同名 CSV、JSON、HTML，包括逐题答案/得分变化、各题型、图片/视频分数、题型宏平均 Overall、答案抽取失败率和兜底抽取次数。默认进行 2000 次配对 bootstrap，按媒体文件聚类重采样并重新计算指标；缺少媒体标识时按题重采样，并在结果中说明。`--bootstrap_resamples 0` 可关闭置信区间计算。
+
 ### 使用新的采样数据版本
 
 ```bash
@@ -245,7 +273,7 @@ python tools/update_eval_dashboard.py logs/YYYYMMDD/vsibench/path/to/results.jso
 docs/eval_dashboard.html
 ```
 
-评估记录表会保留全部历史记录，并显示 `数据版本` 和 `备注` 列。Dashboard 默认展示最新评估记录对应的数据版本，图表按同一数据版本、同一模型和同一采样策略只取最新记录；如果需要对比不同采样数据源，可以在页面筛选器中切换数据版本或选择 `全部数据版本`。
+评估记录表会保留全部历史记录，并显示 `数据版本`、`角色提示` 和 `备注` 列。Dashboard 默认展示最新评估记录对应的数据版本，图表按同一数据版本、同一模型、同一采样策略、同一输出模式和同一角色条件只取最新记录；如果需要对比不同采样数据源，可以在页面筛选器中切换数据版本或选择 `全部数据版本`。
 
 ## 评估指标
 

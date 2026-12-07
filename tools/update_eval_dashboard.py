@@ -103,6 +103,7 @@ def build_run_record(results, result_path):
         "note": config.get("run_note") or config.get("note") or "",
         "data_version": data_version,
         "answer_mode": answer_mode,
+        "role_prompt": str(config.get("role_prompt", False)).strip().lower() == "true",
         "task": task_name,
         "sampling": sampling,
         "metrics": task_metrics,
@@ -114,6 +115,7 @@ def build_run_record(results, result_path):
 def _normalize_run_record(run):
     normalized = dict(run)
     normalized["answer_mode"] = _normalize_answer_mode(normalized.get("answer_mode") or _infer_answer_mode(normalized.get("result_path"), normalized))
+    normalized["role_prompt"] = str(normalized.get("role_prompt", False)).strip().lower() == "true"
     metrics = normalized.get("metrics")
     if isinstance(metrics, dict):
         normalized["metrics"] = {_normalize_metric_name(key): value for key, value in metrics.items()}
@@ -584,8 +586,9 @@ def render_dashboard_html(data):
         <select id="dataVersionFilter"><option value="">全部数据版本</option></select>
         <select id="modelFilter"><option value="">全部模型</option></select>
         <select id="samplingFilter"><option value="">全部采样策略</option></select>
+        <select id="rolePromptFilter"><option value="">全部角色条件</option><option value="false">未启用专家角色</option><option value="true">启用专家角色</option></select>
       </div>
-      <div class="hint">默认展示最新数据版本；图表只展示同数据版本、同模型、同采样的最新记录。</div>
+      <div class="hint">默认展示最新数据版本；图表按数据版本、模型、采样、输出模式和角色条件分别取最新记录。</div>
     </section>
     <section><h2>指标对比</h2><svg id="metricChart" class="chart"></svg></section>
     <section>
@@ -638,11 +641,13 @@ def render_dashboard_html(data):
       return /(^|[_\\/\\-\\s])(natural|cot|iot)($|[_\\/\\-\\s])/.test(path) ? 'natural' : 'restricted';
     }};
     const answerModeLabel = r => answerModeKey(r) === 'natural' ? 'COT' : '直接输出';
-    const answerModeColor = r => answerModeKey(r) === 'natural' ? '#c2410c' : '#2563eb';
+    const rolePromptKey = r => String(r.role_prompt ?? false).toLowerCase() === 'true' ? 'true' : 'false';
+    const rolePromptLabel = r => rolePromptKey(r) === 'true' ? '专家角色' : '无角色';
+    const answerModeColor = r => rolePromptKey(r) === 'true' ? (answerModeKey(r) === 'natural' ? '#7c3aed' : '#059669') : (answerModeKey(r) === 'natural' ? '#c2410c' : '#2563eb');
     const modelPalette = ['#2563eb', '#dc2626', '#059669', '#7c3aed', '#d97706', '#0891b2', '#be185d', '#4d7c0f', '#9333ea', '#0f766e', '#b45309', '#1d4ed8'];
     const token = (r, k) => r.token_usage ? r.token_usage[k] : null;
-    const seriesLabel = r => `${{dataVersionLabel(r)}} / ${{r.model || 'unknown'}} / ${{samplingLabel(r)}} / ${{answerModeLabel(r)}}`;
-    const seriesKey = r => `${{dataVersionLabel(r)}}||${{r.model || 'unknown'}}||${{samplingLabel(r)}}||${{answerModeKey(r)}}`;
+    const seriesLabel = r => `${{dataVersionLabel(r)}} / ${{r.model || 'unknown'}} / ${{samplingLabel(r)}} / ${{answerModeLabel(r)}} / ${{rolePromptLabel(r)}}`;
+    const seriesKey = r => `${{dataVersionLabel(r)}}||${{r.model || 'unknown'}}||${{samplingLabel(r)}}||${{answerModeKey(r)}}||${{rolePromptKey(r)}}`;
     const hiddenSeriesKeys = new Set();
     const baselines = (state.baselines && state.baselines.items) || {{}};
     const baselineStyles = {{
@@ -690,6 +695,7 @@ def render_dashboard_html(data):
       const modelFilter = document.getElementById('modelFilter');
       const samplingFilter = document.getElementById('samplingFilter');
       const defaultSampling = preferredSamplingValue(samplings);
+      document.getElementById('rolePromptFilter').addEventListener('change', render);
       const latestRun = activeRuns().slice().sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))[0];
       const defaultDataVersion = latestRun ? dataVersionLabel(latestRun) : '';
       dataVersionFilter.innerHTML += dataVersions.map(v => `<option value="${{html(v)}}">${{html(v)}}</option>`).join('');
@@ -742,7 +748,8 @@ def render_dashboard_html(data):
       const d = document.getElementById('dataVersionFilter').value;
       const m = document.getElementById('modelFilter').value;
       const s = document.getElementById('samplingFilter').value;
-      return activeRuns().filter(r => (!d || dataVersionLabel(r) === d) && (!m || r.model === m) && (!s || samplingLabel(r) === s) && (!q || JSON.stringify(r).toLowerCase().includes(q)));
+      const role = document.getElementById('rolePromptFilter').value;
+      return activeRuns().filter(r => (!d || dataVersionLabel(r) === d) && (!m || r.model === m) && (!s || samplingLabel(r) === s) && (!role || rolePromptKey(r) === role) && (!q || JSON.stringify(r).toLowerCase().includes(q)));
     }}
 
     function chartAllowsAnswerModeComparison() {{
@@ -762,7 +769,8 @@ def render_dashboard_html(data):
       const dataVersions = new Set(items.map(dataVersionLabel));
       const samplings = new Set(items.map(samplingLabel));
       const models = new Set(items.map(r => r.model || 'unknown'));
-      return dataVersions.size === 1 && samplings.size === 1 && models.size > 1;
+      const roles = new Set(items.map(rolePromptKey));
+      return dataVersions.size === 1 && samplings.size === 1 && models.size > 1 && roles.size === 1;
     }}
 
     function modelColorMap(items) {{
@@ -908,11 +916,12 @@ def render_dashboard_html(data):
       const preferred = preferredMetrics;
       const keys = [...preferred.filter(k => metricKeys.includes(k)), ...metricKeys.filter(k => !preferred.includes(k)).sort()];
       const visibleMetricKeys = keys.slice(0, 16);
-      const head = ['时间', '数据版本', '模型', '采样', '输出模式', '备注', 'Token'];
+      const head = ['时间', '数据版本', '模型', '采样', '输出模式', '角色提示', '备注', 'Token'];
       const header = head.map(h => `<th>${{h}}</th>`).join('') + visibleMetricKeys.map(k => `<th title="${{html(k)}}">${{html(metricLabel(k))}}</th>`).join('') + '<th>操作</th>';
       const rows = items.map(r => `<tr>
         <td>${{html(r.timestamp)}}</td><td><span class="pill">${{html(dataVersionLabel(r))}}</span></td><td>${{html(r.model)}}</td><td><span class="pill">${{html(samplingLabel(r))}}</span></td>
         <td><span class="pill">${{html(answerModeLabel(r))}}</span></td>
+        <td><span class="pill">${{html(rolePromptLabel(r))}}</span></td>
         <td class="note-cell">${{html(r.note || '')}}</td>
         <td>${{html(fmt(token(r, 'total_tokens')))}} </td>
         ${{visibleMetricKeys.map(k => `<td>${{html(fmt(metric(r, k)))}}</td>`).join('')}}
